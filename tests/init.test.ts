@@ -7,6 +7,7 @@ import { applyInit, initPaths, planInit, scopedRead, type InitPlan } from '../co
 import { acquireOwner, type Owner } from '../core/owner'
 import { sha1 } from '../core/parse'
 import { BLOCK_END, renderAgentsBlock, renderClaudeBlock, renderSkill, TEMPLATE_VERSION } from '../core/templates'
+import { listWorkflowFiles } from '../core/workflow'
 import { ValidationError, Writer } from '../core/writer'
 
 let root: string
@@ -16,17 +17,17 @@ let writer: Writer
 const read = (rel: string) => readFile(path.join(root, rel), 'utf8')
 const exists = (rel: string) => stat(path.join(root, rel)).then(() => true, () => false)
 
-async function plan(ai = true) {
+async function plan(ai = true, workflow = true) {
   const { config, exists: has } = await loadConfig(root)
-  return planInit(scopedRead(root, initPaths(config)), config, has, ai)
+  return planInit(scopedRead(root, initPaths(config)), config, has, ai, workflow)
 }
 
 function applicable(p: InitPlan) {
   return p.items.filter((i) => i.action !== 'skip' && i.action !== 'conflict').map((i) => i.itemId)
 }
 
-async function run(ai = true) {
-  const p = await plan(ai)
+async function run(ai = true, workflow = true) {
+  const p = await plan(ai, workflow)
   return { plan: p, results: await applyInit(writer, p, applicable(p)) }
 }
 
@@ -53,17 +54,20 @@ describe('init', () => {
     expect(await exists('docs/decisions')).toBe(true)
     expect(await exists('docs/specs')).toBe(true)
     const config = JSON.parse(await read('nodit.config.json'))
-    expect(Object.keys(config.managed).sort()).toEqual([
-      '.claude/skills/nodit-adr/SKILL.md',
-      '.claude/skills/nodit-architecture/SKILL.md',
-      '.claude/skills/nodit-milestone/SKILL.md',
-      '.claude/skills/nodit-review-resolve/SKILL.md',
-      '.claude/skills/nodit-review/SKILL.md',
-      '.claude/skills/nodit-spec/SKILL.md',
-      '.claude/skills/nodit-task/SKILL.md',
-      'AGENTS.md#nodit',
-      'CLAUDE.md#nodit',
-    ])
+    expect(Object.keys(config.managed).sort()).toEqual(
+      [
+        '.claude/skills/nodit-adr/SKILL.md',
+        '.claude/skills/nodit-architecture/SKILL.md',
+        '.claude/skills/nodit-milestone/SKILL.md',
+        '.claude/skills/nodit-review-resolve/SKILL.md',
+        '.claude/skills/nodit-review/SKILL.md',
+        '.claude/skills/nodit-spec/SKILL.md',
+        '.claude/skills/nodit-task/SKILL.md',
+        'AGENTS.md#nodit',
+        'CLAUDE.md#nodit',
+        ...listWorkflowFiles().map((f) => f.path),
+      ].sort(),
+    )
 
     const again = await plan()
     expect(again.items.every((i) => i.action === 'skip')).toBe(true)
@@ -125,7 +129,7 @@ describe('init', () => {
     const p = await plan()
     expect(action(p, 'AGENTS.md#nodit')).toBe('skip')
     await applyInit(writer, p, applicable(p))
-    expect(Object.keys(JSON.parse(await read('nodit.config.json')).managed)).toHaveLength(9)
+    expect(Object.keys(JSON.parse(await read('nodit.config.json')).managed)).toHaveLength(9 + listWorkflowFiles().length)
   })
 
   it('does not overwrite a file that appeared between preview and apply', async () => {
@@ -267,5 +271,77 @@ describe('init', () => {
     const p = await plan()
     expect(action(p, 'AGENTS.md#nodit')).toBe('conflict')
     expect(action(p, '.claude/skills/nodit-adr/SKILL.md')).toBe('conflict')
+  })
+
+  describe('workflow skills', () => {
+    const workflowPaths = () => listWorkflowFiles().map((f) => f.path)
+
+    it('ships the MVP workflow skills', () => {
+      expect(workflowPaths()).toEqual(
+        expect.arrayContaining([
+          '.claude/skills/nodit-flow/SKILL.md',
+          '.claude/skills/nodit-flow/playbooks/feature.md',
+          '.claude/skills/nodit-flow/references/principles.md',
+          '.claude/skills/nodit-flow/references/progress.md',
+          '.claude/skills/nodit-flow/references/claude-code.md',
+          '.claude/skills/nodit-grill/SKILL.md',
+          '.claude/skills/nodit-decide/SKILL.md',
+          '.claude/skills/nodit-plan/SKILL.md',
+          '.claude/skills/nodit-tdd/SKILL.md',
+          '.claude/skills/nodit-verify/SKILL.md',
+        ]),
+      )
+    })
+
+    it('installs every workflow file byte for byte and points CLAUDE.md at /nodit-flow', async () => {
+      const { plan: p, results } = await run()
+      expect(results.every((r) => r.ok)).toBe(true)
+      for (const f of listWorkflowFiles()) {
+        expect(p.items.find((i) => i.itemId === f.path)?.group).toBe('workflow')
+        expect(await read(f.path)).toBe(f.text)
+      }
+      expect(await read('CLAUDE.md')).toContain('/nodit-flow')
+      expect(await read('AGENTS.md')).not.toContain('/nodit-flow')
+    })
+
+    it('skips every workflow file on a second run', async () => {
+      await run()
+      const again = await plan()
+      for (const f of workflowPaths()) expect(action(again, f)).toBe('skip')
+    })
+
+    it('keeps a hand-edited workflow file and flags only that file', async () => {
+      await run()
+      const edited = '.claude/skills/nodit-decide/SKILL.md'
+      await writeFile(path.join(root, edited), 'my own version\n')
+      const again = await plan()
+      expect(action(again, edited)).toBe('conflict')
+      for (const f of workflowPaths().filter((f) => f !== edited)) expect(action(again, f)).toBe('skip')
+      await applyInit(writer, again, applicable(again))
+      expect(await read(edited)).toBe('my own version\n')
+    })
+
+    it('upgrades an untouched workflow file when the shipped version changes', async () => {
+      await run()
+      const target = '.claude/skills/nodit-plan/SKILL.md'
+      const config = JSON.parse(await read('nodit.config.json'))
+      await writeFile(path.join(root, target), 'older shipped version\n')
+      config.managed[target] = { template: TEMPLATE_VERSION, hash: sha1(Buffer.from('older shipped version\n')) }
+      await writeFile(path.join(root, 'nodit.config.json'), JSON.stringify(config, null, 2) + '\n')
+      const { plan: p } = await run()
+      expect(action(p, target)).toBe('upgrade')
+      expect(await read(target)).toBe(listWorkflowFiles().find((f) => f.path === target)!.text)
+    })
+
+    it('installs no workflow files with --no-workflow, and none without AI files', async () => {
+      const { plan: p } = await run(true, false)
+      expect(p.items.some((i) => i.group === 'workflow')).toBe(false)
+      for (const f of workflowPaths()) expect(await exists(f)).toBe(false)
+      expect(await exists('.claude/skills/nodit-adr/SKILL.md')).toBe(true)
+      expect(await read('CLAUDE.md')).not.toContain('/nodit-flow')
+
+      const noAi = await plan(false, true)
+      expect(noAi.items.some((i) => i.group === 'workflow')).toBe(false)
+    })
   })
 })

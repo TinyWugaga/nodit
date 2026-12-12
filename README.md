@@ -5,6 +5,7 @@
 - **Graph Canvas**：卡片、連線、拖曳排版、Inspector 編輯、診斷面板。
 - **Architecture**：渲染 `docs/ARCHITECTURE.md`，支援 mermaid，文中的 `ADR-001`、`MS-01`、`T-001` 會自動連到卡片。
 - **init**：產生設定檔與資料夾，並在 AGENTS.md、CLAUDE.md 加入格式規則，另外建立 Claude Code skills，讓 AI 照 Nodit 的格式寫卡片，並補完、維護 `docs/ARCHITECTURE.md`（`/nodit-architecture`）。
+- **開發工作流程**：`init` 也會安裝 `/nodit-flow` 等 skills。`/nodit-flow` 會先訪問你對齊需求，把技術選擇寫成附白話摘要、選項比較與風險的 ADR，再拆 Task、用測試驅動實作並實際驗證。過程中 AI 會更新 Task 的 `status` 並寫入 `## Log`，在 Nodit 的 Task 看板就看得到進度。你熟悉與不熟悉的領域記在 `docs/DEVELOPER.md`，決策說明會依此調整深淺。不需要時用 `nodit init --no-workflow`。
 - **AI review**：請 Codex 或 Claude 評估卡片時，結果寫成 `docs/reviews/` 裡的 review 檔（`/nodit-review`）；之後直接說「處理 review」，AI 會依未勾選的 findings 修改卡片或開 Task，並勾選已處理的項目（`/nodit-review-resolve`）。Nodit 會把它掛到目標卡片上：卡片顯示未處理數量，Inspector 列出 reviews，可以閱讀全文、標記整份已處理；目標卡片在 review 後被修改時會標示過期。
 
 ## 需求
@@ -57,7 +58,7 @@ nodit
 | 指令 | 說明 |
 | --- | --- |
 | `nodit [dir] [--port 4319]` | 開啟專案，預設是目前目錄 |
-| `nodit init [dir] [--no-ai] [--yes] [--dry-run]` | 初始化：`nodit.config.json`、卡片資料夾、`docs/ARCHITECTURE.md`、`.gitignore`，以及 AI 指令檔與 skills（`--no-ai` 時略過） |
+| `nodit init [dir] [--no-ai] [--no-workflow] [--yes] [--dry-run]` | 初始化：`nodit.config.json`、卡片資料夾、`docs/ARCHITECTURE.md`、`.gitignore`，以及 AI 指令檔與 skills（`--no-ai` 時略過）、開發工作流程 skills（`--no-ai` 或 `--no-workflow` 時略過） |
 | `nodit new <adr\|milestone\|task\|spec> "<標題>" [選項]` | 新建卡片並配發不重複的編號 |
 | `nodit rev <ID> [--dir <path>]` | 輸出卡片 body（frontmatter 之後）的指紋，寫進 Spec 的 `adr_rev` |
 | `nodit import <file.json> [dir]` | 匯入舊版 localStorage 匯出的 JSON |

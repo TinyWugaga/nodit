@@ -1,0 +1,11 @@
+# Feature
+
+新功能或改變既有行為。使用者只在步驟 1 到 3 介入，之後自動進行，遇到阻礙才停。
+
+1. **對齊需求**（需要使用者）。使用 `nodit-grill` skill 訪問使用者，直到需求沒有模糊之處。結果用 `nodit-spec` skill 寫成 Spec，`status: draft`，先填 `## Scope`。
+2. **選技術方向**（需要使用者）。列出需求裡需要做技術選擇的地方，例如用哪個套件、資料放哪、要不要新增服務。每一個都使用 `nodit-decide` skill，寫成一份 ADR。沒有需要選擇的地方時，跳過這步並寫理由。使用者確認後，把 ADR 的 `status` 改為 `accepted`。
+3. **完成 Spec**（需要使用者）。補完 Spec 的 `## Design` 與 `## Acceptance Criteria`，`implements` 填入步驟 2 的 ADR。驗收條件要能用指令或操作檢查。使用者確認後，`status` 改為 `approved`。
+4. **拆 Task**。使用 `nodit-plan` skill，把 Spec 拆成 Task。
+5. **實作**。依相依順序處理每張 Task：照 `references/progress.md` 把 Task 改為 `doing`，使用 `nodit-tdd` skill 實作，完成後改為 `done`。
+6. **驗證**。使用 `nodit-verify` skill，逐條檢查 Spec 的 `## Acceptance Criteria`。全部通過後，Spec 的 `status` 改為 `implemented`。
+7. **回報**。專案用 git 時，在新分支提交並開 PR（沒有遠端就只提交）。回覆使用者：做了什麼、驗證結果、改了哪些卡片、還有哪些待決事項。

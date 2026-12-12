@@ -311,7 +311,8 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
 
     if (method === 'GET' && p === '/api/init/plan') {
       const ai = url.searchParams.get('ai') !== 'false'
-      const plan = await planInit(scopedRead(root, initPaths(project.config)), project.config, project.configExists, ai)
+      const workflow = url.searchParams.get('workflow') !== 'false'
+      const plan = await planInit(scopedRead(root, initPaths(project.config)), project.config, project.configExists, ai, workflow)
       for (const [id, old] of plans) if (Date.now() - old.createdAt > PLAN_TTL) plans.delete(id)
       plans.set(plan.planId, plan)
       return json(res, 200, project.envelope(publicPlan(plan)))

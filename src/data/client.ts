@@ -54,7 +54,7 @@ export interface ProjectClient {
   patchReview(docKey: string, baseRevision: string, status: string): Promise<ReviewResult>
   putLayout(baseRevision: string, data: Record<string, { x: number; y: number }>): Promise<LayoutResult>
   getArchitecture(): Promise<{ path: string; revision: string; markdown: string | null }>
-  getInitPlan(ai: boolean): Promise<InitPlanView>
+  getInitPlan(ai: boolean, workflow: boolean): Promise<InitPlanView>
   applyInit(planId: string, itemIds: string[]): Promise<{ ok: true; results: InitResultView[] } | Failure>
   importLegacy(text: string): Promise<ImportResult>
   subscribe(handlers: SubscribeHandlers): () => void
@@ -74,12 +74,12 @@ export type InitItemView = {
   itemId: string
   path: string
   label: string
-  group: 'core' | 'ai'
+  group: 'core' | 'ai' | 'workflow'
   action: 'create' | 'append' | 'upgrade' | 'skip' | 'conflict'
   reason?: string
   diff: string
 }
 
-export type InitPlanView = { planId: string; ai: boolean; items: InitItemView[] }
+export type InitPlanView = { planId: string; ai: boolean; workflow: boolean; items: InitItemView[] }
 
 export type InitResultView = { itemId: string; path: string; ok: boolean; error?: string }
