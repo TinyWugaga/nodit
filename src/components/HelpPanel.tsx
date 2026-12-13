@@ -275,6 +275,10 @@ const SECTIONS: Section[] = [
             <C>supersedes</C>、<C>relates</C>），方向由 Nodit 依類型決定。
           </li>
           <li>
+            <b>Spec 泳道</b>：Task 依 <C>implements</C> 裡第一個 SPEC 歸進該 Spec 的框，卡片上也會標出 SPEC 編號。Task 之間的 <C>depends</C> 一律顯示；Task 的其他連線只在
+            hover 或選取該卡時顯示，按 <kbd>L</kbd> 切換顯示全部連線。Toolbar 的「依 Spec 排列」會把卡片重新排成泳道並存檔。
+          </li>
+          <li>
             <b>刪除</b>：選取一張卡片或一條線後按 <kbd>Delete</kbd>。
           </li>
           <li>
@@ -324,6 +328,7 @@ const SECTIONS: Section[] = [
               ['V', '選取工具'],
               ['H', '平移工具'],
               ['F', '縮放到全部卡片'],
+              ['L', '切換顯示全部連線'],
               ['Delete', '刪除選取的卡片或連線'],
               ['Esc', '清除搜尋、關閉選單'],
             ] as const

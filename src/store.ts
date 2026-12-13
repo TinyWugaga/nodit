@@ -15,6 +15,7 @@ import { DraftManager, type DraftView } from './data/drafts'
 import { HttpProjectClient, SECTION_PREFIX } from './data/httpClient'
 import { ProjectSync } from './data/sync'
 import { assertNever, KIND_META, LINK_META } from './presentation'
+import { arrangeLanes, isContextual, laneOf, slotInLane } from './specLanes'
 import type { CardData, CardNode, LinkEdge } from './types'
 
 export const LEGACY_STORAGE_KEY = 'nodit:project'
@@ -51,6 +52,13 @@ type State = {
   onConnect: (c: FlowConnection) => void
   onNodeDragStop: () => void
   select: (id: string | null) => void
+  /** card under the pointer; with the selection it decides which contextual links are drawn */
+  hoverId: string | null
+  setHover: (id: string | null) => void
+  showAllLinks: boolean
+  toggleAllLinks: () => void
+  /** rearrange every card into Spec lanes and save the layout */
+  arrangeBySpec: () => void
 
   /** `immediate` skips the debounce for discrete inputs (selects, dates, buttons) */
   editField: (docKey: string, field: string, value: string | null, immediate?: boolean) => void
@@ -158,6 +166,8 @@ function toCardData(doc: ClientDoc, draft: DraftView | undefined): CardData | nu
         priority: (pick('priority', c.priority) || 'medium') as never,
         assignee: pick('assignee', c.assignee),
         description: sec('Description'),
+        spec: laneOf(c.links.implements),
+        depends: c.links.depends,
       }
     case 'spec':
       return {
@@ -184,7 +194,8 @@ function pickHandles(a: XYPosition, b: XYPosition) {
 
 /**
  * Position precedence: a local move not yet saved, then the canonical layout file, then where the
- * node already sits, then an automatic column slot.
+ * node already sits, then an automatic slot: the Spec lanes when nothing is placed yet, otherwise
+ * below the task's lane, otherwise the kind's column.
  */
 function buildNodes(
   prev: CardNode[],
@@ -196,13 +207,29 @@ function buildNodes(
   const prevById = new Map(prev.map((n) => [n.id, n]))
   const column: Record<CardKind, number> = { adr: 0, milestone: 0, task: 0, spec: 0 }
   const out: CardNode[] = []
+  const unplaced: CardNode[] = []
   for (const doc of docs) {
     const data = toCardData(doc, drafts.view(doc.docKey))
     if (!data) continue
     const old = prevById.get(doc.docKey)
     const slot = column[data.kind]++
-    const position = pending[data.code] ?? layout[data.code] ?? old?.position ?? { x: COLUMN_X[data.kind], y: slot * 210 }
-    out.push({ ...(old ?? {}), id: doc.docKey, type: 'card', position, data })
+    const known = pending[data.code] ?? layout[data.code] ?? old?.position
+    const node: CardNode = { ...(old ?? {}), id: doc.docKey, type: 'card', position: known ?? { x: COLUMN_X[data.kind], y: slot * 210 }, data }
+    out.push(node)
+    if (!known) unplaced.push(node)
+  }
+  if (!unplaced.length) return out
+  if (unplaced.length === out.length) {
+    const auto = arrangeLanes(out)
+    for (const n of out) n.position = auto[n.data.code] ?? n.position
+    return out
+  }
+  const placed = out.filter((n) => !unplaced.includes(n))
+  for (const n of unplaced) {
+    if (n.data.kind !== 'task') continue
+    const p = slotInLane(placed, n.data.spec)
+    if (p) n.position = p
+    placed.push(n)
   }
   return out
 }
@@ -227,7 +254,7 @@ function buildEdges(prev: LinkEdge[], docs: ClientDoc[], nodes: CardNode[]): Lin
       type: 'link',
       source: src.id,
       target: tgt.id,
-      data: { kind, storedAt: [{ docKey: src.id, revision, to: targetId }] },
+      data: { kind, storedAt: [{ docKey: src.id, revision, to: targetId }], contextual: isContextual(kind, src.data.kind, tgt.data.kind) },
       selected: selected.has(id),
       ...pickHandles(src.position, tgt.position),
     })
@@ -421,6 +448,20 @@ export const useProject = create<State>()(
         onNodeDragStop: () => {
           clearTimeout(layoutTimer)
           layoutTimer = setTimeout(() => void saveLayout(), 300)
+        },
+        hoverId: null,
+        setHover: (hoverId) => {
+          if (get().hoverId !== hoverId) set({ hoverId })
+        },
+        showAllLinks: false,
+        toggleAllLinks: () => set({ showAllLinks: !get().showAllLinks }),
+        arrangeBySpec: () => {
+          const next = arrangeLanes(get().nodes)
+          Object.assign(pendingLayout, next)
+          const nodes = get().nodes.map((n) => (next[n.data.code] ? { ...n, position: next[n.data.code] } : n))
+          set({ nodes, edges: buildEdges(get().edges, get().docs, nodes) })
+          clearTimeout(layoutTimer)
+          void saveLayout()
         },
         select: (id) =>
           set({
@@ -648,6 +689,7 @@ export const useProject = create<State>()(
             view: 'graph',
             query: '',
             pendingFocus: null,
+            hoverId: null,
             compromised: undefined,
             canvasEpoch: get().canvasEpoch + 1,
           })
@@ -676,7 +718,7 @@ export const useProject = create<State>()(
     {
       name: 'nodit:ui',
       version: 1,
-      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed }),
+      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed, showAllLinks: s.showAllLinks }),
     },
   ),
 )

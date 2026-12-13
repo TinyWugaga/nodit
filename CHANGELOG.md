@@ -14,6 +14,9 @@
 - 開發工作流程 skills，由 `nodit init` 安裝到 `.claude/skills/`。入口是 `/nodit-flow`：依 feature playbook 對齊需求（`nodit-grill`）、把技術選擇寫成附白話摘要、選項比較與風險的 ADR（`nodit-decide`）、拆 Task（`nodit-plan`）、測試驅動實作（`nodit-tdd`）與實際驗證（`nodit-verify`）。AI 處理 Task 時會更新 `status` 並寫入 `## Log`。
   - 工作流程檔案跟其他受管內容一樣逐檔記錄基準 hash，手動改過的檔案會列為衝突，不會被覆寫。
   - 不需要時用 `nodit init --no-workflow`，或在 UI 的 init 面板取消勾選。
+- 畫布依 Spec 分泳道：Task 依 `implements` 裡第一個 SPEC 歸進該 Spec 的框，卡片上標出 SPEC 編號。
+  - 預設只畫 Task 之間的 `depends` 與不經過 Task 的連線；Task 的 implements、part of、relates 只在 hover 或選取時顯示並高亮，其餘連線淡化。按 `L` 或 Toolbar 按鈕切換顯示全部連線。
+  - Toolbar 的「依 Spec 排列」把卡片重新排成泳道並存回 layout；舊版面的泳道互相重疊時，按鈕會亮起提示。沒有座標的新 Task 會放到所屬泳道底部。
 - `nodit new spec`，以及輸出卡片 body 指紋的 `nodit rev <ID>`。
 - 被新 Spec `supersedes` 的 Spec，status 不是 `outdated` 時會發出 warning，跟 ADR 的 `superseded` 規則相同。
 

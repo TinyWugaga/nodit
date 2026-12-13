@@ -7,6 +7,7 @@ import { KindIcon } from '../components/KindIcon'
 import { StatusChip } from '../components/StatusChip'
 import { assertNever, KIND_META, matchesQuery, PRIORITY_LABEL, SPEC_ADR_LABEL, STATUS_RANK } from '../presentation'
 import { criteriaCount, worstAdrState } from '../specs'
+import { focusIds } from '../specLanes'
 import { useProject } from '../store'
 import type { AdrStatus, CardData, CardNode, SpecData } from '../types'
 import { ReviewBadge } from '../components/ReviewParts'
@@ -87,6 +88,15 @@ function SpecFooter({ data }: { data: SpecData }) {
   )
 }
 
+function SpecTag({ code }: { code: string }) {
+  return (
+    <span className="tag tag--spec" title={`屬於 ${code}`}>
+      <KindIcon kind="spec" size={11} />
+      {code}
+    </span>
+  )
+}
+
 function KindBody({ id, data }: { id: string; data: CardData }) {
   switch (data.kind) {
     case 'adr': {
@@ -129,10 +139,12 @@ function KindBody({ id, data }: { id: string; data: CardData }) {
                 <Lock size={12} />
                 Blocked
               </span>
+              {data.spec && <SpecTag code={data.spec} />}
               <span className="muted">{data.assignee || 'Unassigned'}</span>
             </footer>
           ) : (
             <footer className="card__tags mono">
+              {data.spec && <SpecTag code={data.spec} />}
               <span className={`tag tag--${data.priority}`}>
                 <i />
                 {PRIORITY_LABEL[data.priority]}
@@ -159,10 +171,15 @@ function KindBody({ id, data }: { id: string; data: CardData }) {
 
 function CardNodeViewImpl({ id, data, selected }: NodeProps<CardNode>) {
   const dimmed = useProject((s) => !matchesQuery(data, s.query))
+  const related = useProject((s) => {
+    const focus = focusIds(s)
+    if (!focus.length || focus.includes(id)) return false
+    return s.edges.some((e) => (e.source === id && focus.includes(e.target)) || (e.target === id && focus.includes(e.source)))
+  })
 
   return (
     <article
-      className={`card card--${data.kind}${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}`}
+      className={`card card--${data.kind}${selected ? ' is-selected' : ''}${dimmed ? ' is-dimmed' : ''}${related ? ' is-related' : ''}`}
       data-status={data.status}
     >
       <Frame />
