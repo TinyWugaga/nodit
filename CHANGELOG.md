@@ -19,6 +19,7 @@
 
 ### Changed
 
+- CLAUDE.md 的 Nodit 區塊不再複製一份完整規則，改用 `@AGENTS.md` 匯入，只保留 Claude Code skills 的說明。CLAUDE.md 在區塊外已經匯入 AGENTS.md 時，不會再匯入一次。已 init 的專案重跑 `nodit init` 會更新這個區塊；手動改過的區塊照舊列為衝突。
 - AI 模板升到 `TEMPLATE_VERSION` 7：加入 Spec 的格式與修訂規則，新增 `/nodit-spec` skill，`/nodit-task` 補上 `--implements SPEC-xxx`。已 init 的專案重跑 `nodit init` 即可取得，也會建立 `docs/specs/`。
 
 - AI 模板升到 `TEMPLATE_VERSION` 6，review 的修改要求不會再藏在 Findings 以外。

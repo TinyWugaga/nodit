@@ -12,6 +12,7 @@ import {
   GITIGNORE_LINES,
   renderAgentsBlock,
   renderArchitecture,
+  importsAgents,
   renderClaudeBlock,
   renderSkill,
   SKILL_KINDS,
@@ -214,9 +215,12 @@ export async function planInit(
 
   if (ai) {
     items.push(blockItem('AGENTS.md', 'AGENTS.md（Codex 等工具）', files.get('AGENTS.md') ?? null, renderAgentsBlock(config), managed['AGENTS.md#nodit']?.hash))
-    items.push(
-      blockItem('CLAUDE.md', 'CLAUDE.md（Claude Code）', files.get('CLAUDE.md') ?? null, renderClaudeBlock(config, workflow), managed['CLAUDE.md#nodit']?.hash),
-    )
+    const claude = files.get('CLAUDE.md') ?? null
+    const claudeText = claude?.toString('utf8') ?? ''
+    const own = findBlock(claudeText)
+    const outside = typeof own === 'object' ? claudeText.slice(0, own.start) + claudeText.slice(own.end) : claudeText
+    const rendered = renderClaudeBlock(workflow, !importsAgents(outside))
+    items.push(blockItem('CLAUDE.md', 'CLAUDE.md（Claude Code）', claude, rendered, managed['CLAUDE.md#nodit']?.hash))
     for (const kind of SKILL_KINDS) {
       const p = skillPath(kind)
       items.push(fileItem(p, `Claude skill：${p.split('/')[2]}`, files.get(p) ?? null, renderSkill(kind, config), managed[p]?.hash))
