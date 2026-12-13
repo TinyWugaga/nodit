@@ -52,7 +52,7 @@ Nodit 原本把資料存在瀏覽器 localStorage，跟實際專案脫節。要�
   - 受管段落只有在標題剛好出現一次、而且不在 code fence 裡時才可以替換；標題缺少或重複時，該段落欄位唯讀，只能透過 raw 編輯修正（依修訂版 4，2026-10-21 修正：原本缺少時會附加在檔尾）。
 - **legacy 與無效文件**：唯讀顯示，並附上診斷。只能透過 raw 編輯修復；raw 存檔前會完整驗證，包括解析、schema 與 ID 是否重複，失敗就回 422，不寫入。
 - **init**：
-  - AGENTS.md 與 CLAUDE.md 各自寫入獨立的 `<!-- nodit:start v1 -->` 區塊，不互相 `@` 匯入。
+  - AGENTS.md 與 CLAUDE.md 各自寫入獨立的 `<!-- nodit:start v1 -->` 區塊。規則只寫在 AGENTS.md，CLAUDE.md 的區塊以 `@AGENTS.md` 匯入，只另外寫 Claude Code 專屬的 skills 說明；CLAUDE.md 在區塊外已經匯入 AGENTS.md 時，區塊不再匯入（2026-12-13 修正：原本兩份各寫一次完整規則、不互相匯入。Claude Code 在兩個檔案都存在時只讀 CLAUDE.md，所以改用匯入維持單一來源，也避免使用者自己的匯入造成規則重複載入）。
   - 受管內容的覆寫條件：內容和這次渲染的結果相同，或內容的 hash 等於 `managed` 記錄的基準。其他情況一律判為衝突並跳過。
   - 先寫內容，最後才更新 config 的基準，因此中斷後可以重跑接續。
 - **Architecture 頁**：

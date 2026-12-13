@@ -173,9 +173,23 @@ export function renderAgentsBlock(config: NoditConfig) {
   return block(renderRules(config))
 }
 
-export function renderClaudeBlock(config: NoditConfig, workflow = false) {
+/** A line that makes Claude Code load AGENTS.md into the same context as CLAUDE.md. */
+export const AGENTS_IMPORT = '@AGENTS.md'
+const AGENTS_IMPORT_RE = /^[ \t]*@(?:\.\/)?AGENTS\.md[ \t]*$/m
+
+/** True when CLAUDE.md, outside Nodit's own block, already imports AGENTS.md. */
+export function importsAgents(text: string) {
+  return AGENTS_IMPORT_RE.test(text)
+}
+
+/**
+ * The rules live only in AGENTS.md. Claude Code reads CLAUDE.md alone when both exist, so the block
+ * imports AGENTS.md, unless the file already does outside the block (importing twice loads the rules twice).
+ */
+export function renderClaudeBlock(workflow = false, importAgents = true) {
   return block([
-    ...renderRules(config),
+    importAgents ? 'Nodit 的卡片格式與規則寫在 AGENTS.md，由下一行匯入：' : 'Nodit 的卡片格式與規則寫在 AGENTS.md（這份檔案已經匯入它）。',
+    ...(importAgents ? ['', AGENTS_IMPORT] : []),
     '',
     '### Claude Code skills',
     '',

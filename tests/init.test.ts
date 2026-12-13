@@ -84,7 +84,28 @@ describe('init', () => {
     const text = await read('AGENTS.md')
     expect(text.startsWith(`# Team rules\n\nUse pnpm.\n\n<!-- nodit:start v${TEMPLATE_VERSION} -->`)).toBe(true)
     expect(text).not.toContain('@AGENTS.md')
-    expect(await read('CLAUDE.md')).not.toContain('@AGENTS.md')
+    expect(await read('CLAUDE.md')).toContain('\n@AGENTS.md\n')
+  })
+
+  it('keeps the rules only in AGENTS.md and imports them from CLAUDE.md', async () => {
+    await run()
+    const claude = await read('CLAUDE.md')
+    expect(claude).toContain('\n@AGENTS.md\n')
+    expect(claude).toContain('`/nodit-adr`')
+    expect(claude).not.toContain('### Architecture 文件')
+    expect(await read('AGENTS.md')).toContain('### Architecture 文件')
+    expect(renderClaudeBlock()).not.toContain('docs/ARCHITECTURE.md')
+  })
+
+  it('does not import AGENTS.md twice when CLAUDE.md already imports it', async () => {
+    await writeFile(path.join(root, 'CLAUDE.md'), '# Team\n\n@./AGENTS.md\n')
+    const { plan: p } = await run()
+    expect(action(p, 'CLAUDE.md#nodit')).toBe('append')
+    const claude = await read('CLAUDE.md')
+    expect(claude.match(/^@(\.\/)?AGENTS\.md$/gm)).toHaveLength(1)
+    expect(claude).toContain(renderClaudeBlock(true, false))
+    const again = await plan()
+    expect(action(again, 'CLAUDE.md#nodit')).toBe('skip')
   })
 
   it('reports a conflict when the target changes after the preview', async () => {
@@ -160,7 +181,7 @@ describe('init', () => {
     expect(skill).toContain('`docs/ARCHITECTURE.md`')
     expect(skill).toContain('```nodit-tree')
     expect(skill).toContain('````markdown')
-    for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    for (const file of ['AGENTS.md']) {
       const text = await read(file)
       expect(text).toContain('### Architecture 文件')
       expect(text).toContain('`docs/ARCHITECTURE.md`')
@@ -187,7 +208,7 @@ describe('init', () => {
 
   it('teaches AI how to resolve open reviews without touching their frontmatter', async () => {
     await run()
-    for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    for (const file of ['AGENTS.md']) {
       const text = await read(file)
       expect(text).toContain('### 處理 review')
       expect(text).toContain('`status: open`、格式正確、還有未勾選 finding 的 review')
@@ -217,7 +238,7 @@ describe('init', () => {
 
   it('keeps every change request inside Findings and surfaces the ones that are not', async () => {
     await run()
-    for (const file of ['AGENTS.md', 'CLAUDE.md']) {
+    for (const file of ['AGENTS.md']) {
       const text = await read(file)
       expect(text).toContain('一律寫成 `## Findings` 底下的 `- [ ]` 項目，不論它是否阻擋其他工作')
       expect(text).toContain('優先序只決定先後，不決定要不要列成 finding')
@@ -240,7 +261,7 @@ describe('init', () => {
   it('renders the configured architecture path into the rules and skill', async () => {
     const { config } = await loadConfig(root)
     const custom = { ...config, paths: { ...DEFAULT_PATHS, architecture: 'design/SYSTEM.md', adr: 'design/adr' } }
-    for (const text of [renderAgentsBlock(custom), renderClaudeBlock(custom), renderSkill('architecture', custom)]) {
+    for (const text of [renderAgentsBlock(custom), renderSkill('architecture', custom)]) {
       expect(text).toContain('`design/SYSTEM.md`')
       expect(text).not.toContain('docs/ARCHITECTURE.md')
     }
