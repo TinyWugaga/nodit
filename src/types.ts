@@ -42,6 +42,9 @@ export type TaskData = CardBase & {
   priority: Priority
   assignee: string
   description: string
+  /** the Spec whose lane holds this task: the first SPEC it implements */
+  spec?: string
+  depends: string[]
 }
 
 export type SpecData = CardBase & {
@@ -61,6 +64,11 @@ export type CardNode = Node<CardData, 'card'>
 
 /** where the relation is physically written: the storing doc and the id it points to */
 /** every document that stores this relation, with the revision it was read at */
-export type LinkData = { kind: LinkKind; storedAt: { docKey: string; revision: string; to: string }[] }
+export type LinkData = {
+  kind: LinkKind
+  storedAt: { docKey: string; revision: string; to: string }[]
+  /** drawn only while one of its cards is hovered or selected, or when every link is shown */
+  contextual?: boolean
+}
 
 export type LinkEdge = Edge<LinkData, 'link'>

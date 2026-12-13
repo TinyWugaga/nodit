@@ -1,4 +1,5 @@
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, type EdgeProps } from '@xyflow/react'
+import { edgeLook, focusIds } from '../specLanes'
 import { LINK_META } from '../presentation'
 import { useProject } from '../store'
 import type { LinkEdge, LinkKind } from '../types'
@@ -13,6 +14,8 @@ function duration(id: string) {
 
 export function LinkEdgeView({
   id,
+  source,
+  target,
   sourceX,
   sourceY,
   targetX,
@@ -23,7 +26,9 @@ export function LinkEdgeView({
   selected,
 }: EdgeProps<LinkEdge>) {
   const select = useProject((s) => s.select)
+  const look = useProject((s) => edgeLook(focusIds(s), { source, target, contextual: data?.contextual, selected }, s.showAllLinks))
   const kind = data?.kind ?? 'relates'
+  if (look === 'hidden') return null
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition })
   const stroke = `var(--link-${kind})`
 
@@ -34,11 +39,11 @@ export function LinkEdgeView({
         path={path}
         markerEnd={`url(#nodit-arrow-${kind})`}
         style={{ stroke }}
-        className={`link link--${kind}${selected ? ' is-selected' : ''}`}
+        className={`link link--${kind} is-${look}${selected ? ' is-selected' : ''}`}
         interactionWidth={18}
       />
       {selected && <path d={path} className="link__flow" style={{ stroke }} />}
-      {FLOWING.includes(kind) && (
+      {FLOWING.includes(kind) && look !== 'faded' && (
         <circle r={selected ? 3.5 : 2.75} className="link__particle" style={{ fill: selected ? 'var(--ink)' : stroke }}>
           <animateMotion dur={`${duration(id)}s`} repeatCount="indefinite" path={path} />
         </circle>
@@ -46,7 +51,7 @@ export function LinkEdgeView({
       <EdgeLabelRenderer>
         <button
           type="button"
-          className={`link-label nodrag nopan${selected ? ' is-selected' : ''}`}
+          className={`link-label nodrag nopan is-${look}${selected ? ' is-selected' : ''}`}
           style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)`, ['--c' as string]: stroke }}
           onClick={() => select(id)}
         >

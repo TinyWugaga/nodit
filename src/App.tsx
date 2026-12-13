@@ -14,6 +14,7 @@ import { Sidebar } from './components/Sidebar'
 import { Toolbar } from './components/Toolbar'
 import { ViewBoundary } from './components/ViewBoundary'
 import { CardNodeView } from './nodes/CardNodeView'
+import { SpecLanes } from './nodes/SpecLanes'
 import { LinkEdgeView, LinkMarkers } from './nodes/LinkEdgeView'
 import { useProject } from './store'
 import type { CardNode } from './types'
@@ -87,7 +88,7 @@ function StatusBanner() {
 }
 
 function Canvas() {
-  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onNodeDragStop, theme, tool } = useProject(
+  const { nodes, edges, onNodesChange, onEdgesChange, onConnect, onNodeDragStop, setHover, theme, tool } = useProject(
     useShallow((s) => ({
       nodes: s.nodes,
       edges: s.edges,
@@ -95,6 +96,7 @@ function Canvas() {
       onEdgesChange: s.onEdgesChange,
       onConnect: s.onConnect,
       onNodeDragStop: s.onNodeDragStop,
+      setHover: s.setHover,
       theme: s.theme,
       tool: s.tool,
     })),
@@ -112,6 +114,8 @@ function Canvas() {
       onEdgesChange={onEdgesChange}
       onConnect={onConnect}
       onNodeDragStop={onNodeDragStop}
+      onNodeMouseEnter={(_, n) => setHover(n.id)}
+      onNodeMouseLeave={() => setHover(null)}
       connectionMode={ConnectionMode.Loose}
       connectionLineStyle={{ stroke: 'var(--accent)', strokeWidth: 1.5, strokeDasharray: '4 4' }}
       deleteKeyCode={null}
@@ -129,6 +133,7 @@ function Canvas() {
     >
       <Background id="dots" variant={BackgroundVariant.Dots} gap={24} size={1.5} color="var(--grid-dot)" />
       <Background id="grid" variant={BackgroundVariant.Lines} gap={192} color="var(--grid-line)" />
+      <SpecLanes />
       <Overview />
       <FitOnFirstLoad />
     </ReactFlow>
