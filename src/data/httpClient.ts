@@ -127,8 +127,8 @@ export class HttpProjectClient implements ProjectClient {
     return res.json()
   }
 
-  async getInitPlan(ai: boolean): Promise<InitPlanView> {
-    const res = await fetch(`/api/init/plan?ai=${ai}`, { cache: 'no-store' })
+  async getInitPlan(ai: boolean, workflow: boolean): Promise<InitPlanView> {
+    const res = await fetch(`/api/init/plan?ai=${ai}&workflow=${workflow}`, { cache: 'no-store' })
     if (!res.ok) throw new Error(`無法產生 init 計畫（HTTP ${res.status}）`)
     return res.json()
   }

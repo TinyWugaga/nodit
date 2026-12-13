@@ -22,17 +22,18 @@ export function InitPanel() {
     useShallow((s) => ({ open: s.initOpen, setOpen: s.setInitOpen, initialized: s.initialized })),
   )
   const [ai, setAi] = useState(true)
+  const [workflow, setWorkflow] = useState(true)
   const [plan, setPlan] = useState<InitPlanView | null>(null)
   const [picked, setPicked] = useState<Set<string>>(new Set())
   const [results, setResults] = useState<InitResultView[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
-  const load = async (withAi: boolean) => {
+  const load = async (withAi: boolean, withWorkflow: boolean) => {
     setError(null)
     setResults(null)
     try {
-      const p = await client.getInitPlan(withAi)
+      const p = await client.getInitPlan(withAi, withWorkflow)
       setPlan(p)
       setPicked(new Set(p.items.filter(applicable).map((i) => i.itemId)))
     } catch (err) {
@@ -41,8 +42,8 @@ export function InitPanel() {
   }
 
   useEffect(() => {
-    if (open) void load(ai)
-  }, [open, ai])
+    if (open) void load(ai, workflow)
+  }, [open, ai, workflow])
 
   if (!open) return null
 
@@ -65,6 +66,7 @@ export function InitPanel() {
   const groups: { key: InitItemView['group']; label: string }[] = [
     { key: 'core', label: 'Project' },
     { key: 'ai', label: 'AI instructions' },
+    { key: 'workflow', label: 'Workflow' },
   ]
 
   return (
@@ -84,6 +86,15 @@ export function InitPanel() {
         <label className="check">
           <input type="checkbox" checked={ai} disabled={busy || !!results} onChange={(e) => setAi(e.target.checked)} />
           產生 AI 指令檔（AGENTS.md、CLAUDE.md 各自加入 Nodit 區塊，並建立 Claude Code skills）。不勾選也能使用 graph。
+        </label>
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={ai && workflow}
+            disabled={!ai || busy || !!results}
+            onChange={(e) => setWorkflow(e.target.checked)}
+          />
+          安裝開發工作流程 skills（/nodit-flow：對齊需求、寫 ADR、拆 Task、實作與驗證，進度寫回卡片）。
         </label>
 
         {error && (

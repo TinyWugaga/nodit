@@ -18,6 +18,7 @@ import {
   skillPath,
   TEMPLATE_VERSION,
 } from './templates'
+import { listWorkflowFiles } from './workflow'
 
 export { lineDiff }
 
@@ -27,7 +28,7 @@ export type InitItem = {
   itemId: string
   path: string
   label: string
-  group: 'core' | 'ai'
+  group: 'core' | 'ai' | 'workflow'
   action: InitAction
   reason?: string
   /** sha1 of the file at plan time, `absent`, or `dir` for directories */
@@ -42,7 +43,7 @@ type Internal = InitItem & {
   rendered?: string
 }
 
-export type InitPlan = { planId: string; ai: boolean; createdAt: number; items: Internal[] }
+export type InitPlan = { planId: string; ai: boolean; workflow: boolean; createdAt: number; items: Internal[] }
 
 export type InitResult = { itemId: string; path: string; ok: boolean; error?: string }
 
@@ -50,6 +51,7 @@ export function publicPlan(plan: InitPlan) {
   return {
     planId: plan.planId,
     ai: plan.ai,
+    workflow: plan.workflow,
     items: plan.items.map(({ mode: _m, text: _t, managedKey: _k, rendered: _r, ...rest }) => rest),
   }
 }
@@ -94,8 +96,15 @@ function blockItem(path: string, label: string, buf: Buffer | null, rendered: st
   }
 }
 
-function fileItem(path: string, label: string, buf: Buffer | null, rendered: string, baseline: string | undefined): Internal {
-  const base = { itemId: path, path, label, group: 'ai' as const, managedKey: path, rendered }
+function fileItem(
+  path: string,
+  label: string,
+  buf: Buffer | null,
+  rendered: string,
+  baseline: string | undefined,
+  group: 'ai' | 'workflow' = 'ai',
+): Internal {
+  const base = { itemId: path, path, label, group, managedKey: path, rendered }
   if (!buf) return { ...base, action: 'create', revision: 'absent', mode: 'create', text: rendered, diff: rendered }
   const text = buf.toString('utf8')
   const revision = sha1(buf)
@@ -133,19 +142,27 @@ export function scopedRead(root: string, allowed: string[]): Pick<InitOps, 'read
   }
 }
 
-export function initPaths(config: NoditConfig, ai = true) {
+export function initPaths(config: NoditConfig, ai = true, workflow = ai) {
   return [
     CONFIG_FILE,
     '.gitignore',
     config.paths.architecture,
     ...CARD_KINDS.map((k) => config.paths[k]),
     ...(ai ? ['AGENTS.md', 'CLAUDE.md', ...SKILL_KINDS.map(skillPath)] : []),
+    ...(ai && workflow ? listWorkflowFiles().map((f) => f.path) : []),
   ]
 }
 
 /** Build a plan from what is on disk now. `ops.read` must be scoped to `initPaths(config)`. */
-export async function planInit(ops: Pick<InitOps, 'read'>, config: NoditConfig, configExists: boolean, ai: boolean): Promise<InitPlan> {
-  const files = await readAll(ops, initPaths(config, ai))
+export async function planInit(
+  ops: Pick<InitOps, 'read'>,
+  config: NoditConfig,
+  configExists: boolean,
+  ai: boolean,
+  workflow = ai,
+): Promise<InitPlan> {
+  workflow = ai && workflow
+  const files = await readAll(ops, initPaths(config, ai, workflow))
   const items: Internal[] = []
   const managed = config.managed
 
@@ -197,10 +214,17 @@ export async function planInit(ops: Pick<InitOps, 'read'>, config: NoditConfig, 
 
   if (ai) {
     items.push(blockItem('AGENTS.md', 'AGENTS.md（Codex 等工具）', files.get('AGENTS.md') ?? null, renderAgentsBlock(config), managed['AGENTS.md#nodit']?.hash))
-    items.push(blockItem('CLAUDE.md', 'CLAUDE.md（Claude Code）', files.get('CLAUDE.md') ?? null, renderClaudeBlock(config), managed['CLAUDE.md#nodit']?.hash))
+    items.push(
+      blockItem('CLAUDE.md', 'CLAUDE.md（Claude Code）', files.get('CLAUDE.md') ?? null, renderClaudeBlock(config, workflow), managed['CLAUDE.md#nodit']?.hash),
+    )
     for (const kind of SKILL_KINDS) {
       const p = skillPath(kind)
       items.push(fileItem(p, `Claude skill：${p.split('/')[2]}`, files.get(p) ?? null, renderSkill(kind, config), managed[p]?.hash))
+    }
+  }
+  if (workflow) {
+    for (const f of listWorkflowFiles()) {
+      items.push(fileItem(f.path, `工作流程：${f.path.split('/')[2]}`, files.get(f.path) ?? null, f.text, managed[f.path]?.hash, 'workflow'))
     }
   }
 
@@ -220,7 +244,7 @@ export async function planInit(ops: Pick<InitOps, 'read'>, config: NoditConfig, 
     diff: '',
   })
 
-  return { planId: randomUUID(), ai, createdAt: Date.now(), items }
+  return { planId: randomUUID(), ai, workflow, createdAt: Date.now(), items }
 }
 
 function freshConfig(): NoditConfig {

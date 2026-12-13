@@ -16,7 +16,7 @@ import { ValidationError, Writer, type LinkChange, type NewCard } from '../core/
 import { start } from './server'
 
 const HELP = `nodit [dir] [--port 4319] [--browse-root <path>]   開啟專案（預設為目前目錄）；UI 內只能切換到 browse root 底下的專案（預設為家目錄）
-nodit init [dir] [--no-ai] [--yes] [--dry-run]   初始化：設定檔、資料夾與 AI 指令檔
+nodit init [dir] [--no-ai] [--no-workflow] [--yes] [--dry-run]   初始化：設定檔、資料夾、AI 指令檔與工作流程 skills
 nodit new <adr|milestone|task|spec> "<title>" [options]
     --dir <path>             專案目錄（預設 .）
     --status <status>        初始狀態
@@ -202,19 +202,22 @@ function printPlan(plan: PublicPlan) {
 async function cmdInit(argv: string[]) {
   let dir = '.'
   let ai = true
+  let workflow = true
   let yes = false
   let dry = false
   for (const a of argv) {
     if (a === '--no-ai') ai = false
+    else if (a === '--no-workflow') workflow = false
     else if (a === '--yes' || a === '-y') yes = true
     else if (a === '--dry-run') dry = true
     else if (!a.startsWith('-')) dir = a
     else throw new CliError(`不認得的參數：${a}`)
   }
   const root = path.resolve(dir)
+  workflow = ai && workflow
 
   const decide = async (plan: PublicPlan) => {
-    console.log(`Nodit init ▸ ${root}${ai ? '' : '（不含 AI 指令檔）'}`)
+    console.log(`Nodit init ▸ ${root}${ai ? (workflow ? '' : '（不含工作流程 skills）') : '（不含 AI 指令檔）'}`)
     printPlan(plan)
     const ids = plan.items.filter((i) => i.action !== 'skip' && i.action !== 'conflict').map((i) => i.itemId)
     if (dry) return null
@@ -236,19 +239,19 @@ async function cmdInit(argv: string[]) {
 
   if (dry) {
     const { config, exists } = await loadConfig(root)
-    await decide(publicPlan(await planInit(scopedRead(root, initPaths(config)), config, exists, ai)))
+    await decide(publicPlan(await planInit(scopedRead(root, initPaths(config)), config, exists, ai, workflow)))
     return
   }
 
   await withProject(
     root,
     async (writer, config, configExists) => {
-      const plan = await planInit(scopedRead(root, initPaths(config)), config, configExists, ai)
+      const plan = await planInit(scopedRead(root, initPaths(config)), config, configExists, ai, workflow)
       const ids = await decide(publicPlan(plan))
       if (ids) report(await applyInit(writer, plan, ids))
     },
     async (api) => {
-      const r = await api('GET', `/api/init/plan?ai=${ai}`)
+      const r = await api('GET', `/api/init/plan?ai=${ai}&workflow=${workflow}`)
       const ids = await decide(r.body)
       if (!ids) return
       const applied = await api('POST', '/api/init/apply', { planId: r.body.planId, itemIds: ids })

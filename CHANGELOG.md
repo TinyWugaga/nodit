@@ -11,6 +11,9 @@
   - Spec 的 `adr_rev` 記錄撰寫時讀到的 ADR 內容。ADR 內文被修改後，卡片顯示「ADR 已修改」；只改 ADR 的 status、date 或 relates 不會觸發。
   - 卡片與 Inspector 顯示驗收條件的完成數，例如 `3/5`。直接 implements 的 Task 全部完成時，Inspector 會依驗收紀錄提示可否標記 implemented。
   - Spec 已 `approved` 或 `implemented`、但 ADR 不是 `accepted` 時發出 warning；Task 所實作的 ADR 底下有 `approved` 的 Spec 時，Inspector 會列出來供參考。
+- 開發工作流程 skills，由 `nodit init` 安裝到 `.claude/skills/`。入口是 `/nodit-flow`：依 feature playbook 對齊需求（`nodit-grill`）、把技術選擇寫成附白話摘要、選項比較與風險的 ADR（`nodit-decide`）、拆 Task（`nodit-plan`）、測試驅動實作（`nodit-tdd`）與實際驗證（`nodit-verify`）。AI 處理 Task 時會更新 `status` 並寫入 `## Log`。
+  - 工作流程檔案跟其他受管內容一樣逐檔記錄基準 hash，手動改過的檔案會列為衝突，不會被覆寫。
+  - 不需要時用 `nodit init --no-workflow`，或在 UI 的 init 面板取消勾選。
 - `nodit new spec`，以及輸出卡片 body 指紋的 `nodit rev <ID>`。
 - 被新 Spec `supersedes` 的 Spec，status 不是 `outdated` 時會發出 warning，跟 ADR 的 `superseded` 規則相同。
 
