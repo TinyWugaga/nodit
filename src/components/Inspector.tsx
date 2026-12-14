@@ -8,11 +8,13 @@ import type { DraftView } from '../data/drafts'
 import { SECTION_PREFIX } from '../data/httpClient'
 import { CARD_W, useAddCard, useFocusNode } from '../hooks'
 import { useMilestoneProgress } from '../nodes/CardNodeView'
-import { assertNever, KIND_META, LINK_META, PRIORITY_LABEL, SPEC_ADR_LABEL, STATUS_LABEL } from '../presentation'
+import { assertNever, KIND_META, KIND_SECTION, LINK_META, PRIORITY_LABEL, SPEC_ADR_LABEL, STATUS_LABEL } from '../presentation'
 import { criteriaCount, specCompletionHint, taskSpecHints } from '../specs'
 import { useProject } from '../store'
 import type { CardData, CardKind, CardNode, LinkEdge, SpecData, TaskData } from '../types'
 import { Rule } from './Frame'
+import type { DropdownOption } from '../dropdown'
+import { Dropdown } from './Dropdown'
 import { KindIcon } from './KindIcon'
 import { ReviewList } from './ReviewParts'
 
@@ -49,15 +51,8 @@ function Select<T extends string>({
   onChange: (v: T) => void
   disabled?: boolean
 }) {
-  return (
-    <select className="input" value={value} disabled={disabled} onChange={(e) => onChange(e.target.value as T)}>
-      {(Object.keys(options) as T[]).map((k) => (
-        <option key={k} value={k}>
-          {options[k]}
-        </option>
-      ))}
-    </select>
-  )
+  const items = useMemo(() => (Object.keys(options) as T[]).map((k) => ({ value: k, label: options[k] })), [options])
+  return <Dropdown value={value} options={items} onChange={onChange} disabled={disabled} />
 }
 
 function SectionText({ d, name, label, value, placeholder }: { d: CardData; name: string; label: string; value: string; placeholder: string }) {
@@ -286,6 +281,22 @@ function Connections({ node }: { node: CardNode }) {
   const linked = new Set(links.flatMap((e) => [e.source, e.target]))
   const candidates = nodes.filter((n) => n.id !== node.id && !linked.has(n.id))
   const other = nodes.find((n) => n.id === target)
+  const targetOptions = CARD_KINDS.flatMap((kind) =>
+    candidates
+      .filter((n) => n.data.kind === kind)
+      .map((n): DropdownOption => {
+        const p = planLink(node, n)
+        return {
+          value: n.id,
+          code: n.data.code,
+          label: n.data.title || '未命名',
+          kind,
+          group: KIND_SECTION[kind],
+          hint: p.ok ? LINK_META[p.rel].label : '無可用關聯',
+          disabled: !p.ok,
+        }
+      }),
+  )
   const plan = other ? planLink(node, other) : null
 
   const spawn = (kind: CardKind) => {
@@ -322,14 +333,16 @@ function Connections({ node }: { node: CardNode }) {
       </div>
 
       <div className="link-add">
-        <select className="input" value={target} onChange={(e) => setTarget(e.target.value)}>
-          <option value="">連結到…</option>
-          {candidates.map((n) => (
-            <option key={n.id} value={n.id}>
-              {n.data.code} {n.data.title}
-            </option>
-          ))}
-        </select>
+        <Dropdown
+          value={target}
+          options={targetOptions}
+          onChange={setTarget}
+          placeholder="連結到…"
+          searchable
+          searchPlaceholder="輸入編號或標題…"
+          emptyText="沒有符合的卡片"
+          ariaLabel="要連結的卡片"
+        />
         <button
           type="button"
           className="btn"
