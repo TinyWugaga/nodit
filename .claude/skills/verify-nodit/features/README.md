@@ -13,7 +13,7 @@ The maintained source for verifying Nodit's user-facing behavior. Read this inde
 ## Driving conventions
 
 - Find elements by accessible name with `find` / `read_page`; act by `ref`. Use coordinates only on the React Flow canvas, and only after a screenshot.
-- Select values with `form_input` using the option value (`doing`), not the label (`Doing`).
+- Status/Priority/link pickers are the themed `Dropdown`, not native selects: click the trigger, then click the `option` in the listbox that opens. `form_input` does not work on them.
 - Every mutation lands in a markdown file under `$PROJECT/docs/`. Assert the file, then the UI.
 - Restart from a fresh `up` rather than undoing mutations by hand.
 
@@ -32,11 +32,11 @@ Each feature file starts with an H1 and one paragraph of user-visible behavior, 
 
 | Feature | File | Last proven |
 | --- | --- | --- |
-| Edit a card in the Inspector | [inspector-edit.md](./inspector-edit.md) | 2026-10-30 (status change, sidebar entry) |
-| Create a card from the CLI | [cli-new-card.md](./cli-new-card.md) | 2026-10-30 (`new task` with server running) |
+| Edit a card in the Inspector | [inspector-edit.md](./inspector-edit.md) | 2026-12-18 (sidebar entry, status via Dropdown, file diff) |
+| Create a card from the CLI | [cli-new-card.md](./cli-new-card.md) | 2026-12-18 (`new task` with server running, live sidebar, invalid kind) |
 | Live sync of external file edits | [file-sync.md](./file-sync.md) | not yet driven |
-| Tasks board | [tasks-board.md](./tasks-board.md) | not yet driven |
-| Architecture view | [architecture-view.md](./architecture-view.md) | not yet driven |
+| Tasks board | [tasks-board.md](./tasks-board.md) | 2026-12-18 (open, filter; `tasks-drag` unreachable with synthetic drag) |
+| Architecture view | [architecture-view.md](./architecture-view.md) | 2026-12-18 (open, mermaid, card link) |
 | Switch project | [project-switch.md](./project-switch.md) | not yet driven |
 
-Not mapped yet: `nodit init` (UI rocket button / banner, `--fixture empty`), legacy JSON import, AI review attachments (`docs/reviews/`), Add Node from the canvas, link editing.
+Not mapped yet: Spec lanes on the Graph Canvas and the link toggle (`L`), `nodit init` (UI rocket button / banner, `--fixture empty`), legacy JSON import, AI review attachments (`docs/reviews/`), Add Node from the canvas, link editing.

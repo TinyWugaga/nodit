@@ -29,4 +29,6 @@ Preconditions:
 ## Gotchas
 
 - Drag is HTML5 drag-and-drop; if a synthetic drag does not fire `drop`, report `tasks-drag` as unreachable with the attempted coordinates. Do not set the status through the Inspector and call it verified.
+- On 2026-12-18 `left_click_drag` from T-001 (Done) to the Doing column in the built-in browser did not fire `drop`; the file kept `status: done`. Expect `tasks-drag` to be unreachable there.
+- Spec lanes (#22) live on the Graph Canvas, not in the Tasks view; this board still groups by the `分組` radios only.
 - Milestone progress counts saved file content only; unsaved drafts are excluded by design.

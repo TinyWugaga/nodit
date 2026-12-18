@@ -55,12 +55,13 @@ Use the Claude desktop app's built-in browser (`mcp__Claude_Browser__*`); no Pla
    - Header view tabs: `role=tab` named `Graph Canvas`, `Architecture`, `Tasks`.
    - Header filter: textbox with placeholder `Filter nodes…`; clear button `清除搜尋`.
    - Project switcher: button titled `切換到另一個本地專案` (shows the project name) → dialog `開啟專案` with a path textbox (placeholder `/Users/me/code/my-repo`) and button `開啟`.
-   - Sidebar: one button per card containing its code (`T-006`) and title; the first `find "<code>"` hit is the sidebar entry.
-   - Inspector: Status/Priority are `combobox`es whose accessible name is the current label (`To do`, `Doing`, `Medium`); set them with `form_input` using the option **value** (`todo|doing|blocked|done`, …). Title is a textarea; buttons `Center on canvas`, `Delete`, link text `edit raw`; close button `關閉`. A chip next to the kind tag reads `SAVED` once the write landed.
+   - Sidebar: one button per card containing its code (`T-006`) and title. The buttons have no accessible name of their own, so `find "<code>"` returns a `generic` inside the sidebar button; clicking that ref opens the card. In `read_page` the sidebar buttons show up unnamed.
+   - Inspector: Status/Priority are the themed `Dropdown` (not native `<select>`, so **`form_input` does not work**). The trigger is a `button` with `aria-haspopup=listbox` whose visible text is the current label (`To do`, `Doing`, `Medium`). To change it: `find "<current label>"` → click the hit inside the Inspector (usually the last one; earlier hits are canvas/board cards) → a `listbox` of `option`s opens in a portal → `find "<new label>"` and click its `option` ref (or `read_page` the option to confirm). The link picker `連結到…` is a searchable Dropdown with an inner `role=combobox` filter. Title is a textarea; buttons `Center on canvas`, `Delete`, link text `edit raw`; close button `aria-label=關閉` (`find` may miss it; use `read_page`). A chip next to the kind tag reads `Saved` once the write landed.
    - Canvas toolbar: `role=toolbar` `Canvas tools`; `Add Node` (title `Add node (N)`) opens a `menu` of kinds.
    - Dialogs: `Raw markdown`, `Delete card`, `Initialize project`, `Nodit 說明手冊`; toasts are `role=status`.
    - Tasks view: `radiogroup` `分組` with radios `不分組`, `Milestone`, `Assignee`, `Priority`.
-   - Architecture view: `nav` `目錄` with tabs `contents` / `structure`; card codes in the document are links with `data-card="<ID>"`.
+   - Architecture view: `nav` `目錄` with tabs `contents` / `structure`; card codes in the document are links with `data-card="<ID>"`. Clicking one switches to Graph Canvas with that card selected in the Inspector.
+   - Graph Canvas toolbar also has `顯示全部連線（L）` (toggle all links; by default task links only show on hover/selection) and, when Spec lanes overlap, a button starting `Spec 泳道互相重疊` that re-lays out cards by Spec and saves.
 4. Prefer `find`/`get_page_text` for assertions; take a `screenshot` for the proof frame.
 
 ### CLI

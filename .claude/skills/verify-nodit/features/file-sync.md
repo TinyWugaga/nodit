@@ -19,7 +19,7 @@ Preconditions:
 
 - Baseline, fixture `demo`; browser open on Graph Canvas, T-001 selected in the Inspector.
 
-- **Edit.** `sed -i '' 's/^status: .*/status: blocked/' $PROJECT/docs/tasks/T-001-card-node.md`. Within a few seconds the Inspector's Status combobox reads `Blocked` and the canvas node shows `BLOCKED`, with no reload.
+- **Edit.** `sed -i '' 's/^status: .*/status: blocked/' $PROJECT/docs/tasks/T-001-card-node.md`. Within a few seconds the Inspector's Status Dropdown reads `Blocked` and the canvas node shows `BLOCKED`, with no reload.
 - **Add.** Copy T-005's file to `T-099-sync-probe.md` and change its `id:` to `T-099` and `title:`. `find "T-099"` returns a sidebar entry.
 - **Delete.** `rm` that file. `find "T-099"` returns nothing.
 - **Invalid.** Break T-002's frontmatter (remove the closing `---`). The `Diagnostics` count in the sidebar increases and T-002's Inspector is read-only.

@@ -21,9 +21,9 @@ Preconditions:
 - Baseline, fixture `demo` (its `docs/ARCHITECTURE.md` has headings `概觀`, `主要元件`, a mermaid block, and references to ADR-001, MS-01, T-003).
 
 - **Open.** Click `role=tab` `Architecture`. `get_page_text` contains `概觀` and `主要元件`; `nav` `目錄` lists them.
-- **Mermaid.** `read_page` shows an `img`/`svg` where the mermaid block was, not the raw ```` ```mermaid ```` text.
+- **Mermaid.** The page shows a rendered diagram, not the raw ```` ```mermaid ```` text. `find`/`read_page` do not list the SVG; check with `javascript_tool` (`document.querySelectorAll('main svg').length > 0` and `!document.body.innerText.includes('```mermaid')`) plus a screenshot.
 - **Structure tab.** Click `role=tab` `structure`; a `tree` appears.
-- **Card link.** Click the link `T-003`. The Inspector opens on T-003.
+- **Card link.** Click the link `T-003`. The view switches to Graph Canvas and the Inspector opens on T-003 (close the Inspector first if it already shows T-003, otherwise the click proves nothing).
 - **Missing file.** `$B down`, `$B up --fixture empty`, open Architecture; an empty/init prompt appears instead of an error.
 - **Proof.** Screenshots of the rendered page and of the Inspector after the link click under `$EVIDENCE/architecture-view/`.
 
