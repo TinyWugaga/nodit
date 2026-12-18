@@ -31,4 +31,5 @@ Preconditions:
 ## Gotchas
 
 - The browse root is the run's HOME only because `nodit-verify up` sets `HOME`; launching the server any other way exposes the user's real home directory.
+- `type` appends to the path textbox; after the `/tmp` step select all (`cmd+a`) before typing the next path.
 - `doctor` checks `health.root` against the run's original project and reports FAIL after a successful switch; that is expected.

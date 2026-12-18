@@ -25,11 +25,13 @@ Everything goes through one helper, run from the repo root:
 .claude/skills/verify-nodit/bin/nodit-verify up                 # fixture: examples/demo (14 cards)
 .claude/skills/verify-nodit/bin/nodit-verify up --fixture nodit # examples/nodit (this repo's own ADRs/Specs)
 .claude/skills/verify-nodit/bin/nodit-verify up --fixture empty # empty dir, not initialized (for init journeys)
+.claude/skills/verify-nodit/bin/nodit-verify up --poll          # watcher polls instead of FSEvents (see below)
 eval "$(.claude/skills/verify-nodit/bin/nodit-verify env)"      # exports RUN_ID RUN_DIR PROJECT URL PORT EVIDENCE
 ```
 
 - If `dist/` or `dist-server/` is older than any file in `src/ core/ server/`, `up` runs `npm run build` first (tsc + vite + esbuild; give the command a long timeout or run it in the background). `--no-build` refuses to start on a stale build instead of silently verifying old code.
 - It runs the **built** artifact (`node dist-server/cli.mjs`), the same thing `npm install -g` ships — not `tsx` and not Vite dev mode.
+- `--poll` sets `watch.usePolling: true` in the copied project's `nodit.config.json`. Use it when the shell that runs `up` is sandboxed: there FSEvents deliver nothing, so the server never sees external file edits (`doctor` still passes). It only matters for features that edit files outside the UI, such as `file-sync`; `doctor` prints `poll=1` when it is on.
 - It also creates `home/project-b` (a copy of `examples/nodit`) as a second project for switch journeys.
 - **Ready** = `GET /api/project` answers with our snapshot **and** `GET /` serves `index.html` with an injected `<meta name="nodit-token">` (without it the UI is read-only). `up` prints `ready: run=… url=… pid=…` and the evidence dir only after both hold; it fails after 10 s and points at `server.log`.
 
@@ -102,7 +104,7 @@ Sends SIGTERM to **the pid this run recorded** (the server releases its lock on 
 
 ## Helpers
 
-`bin/nodit-verify` (executable bash, macOS `stat`/`lsof`) is the only helper. Subcommands: `build`, `up [--fixture demo|nodit|empty] [--port N] [--no-build]`, `doctor [RUN_ID]`, `env [RUN_ID]`, `cli [RUN_ID] -- <nodit args>`, `api [RUN_ID] <METHOD> <PATH> [JSON]`, `down [RUN_ID]`. `RUN_ID` defaults to the last run started from this checkout (`.verify/last-run`). Per-run layout: `.verify/runs/<RUN_ID>/{run.env, server.log, home/, evidence/}`.
+`bin/nodit-verify` (executable bash, macOS `stat`/`lsof`) is the only helper. Subcommands: `build`, `up [--fixture demo|nodit|empty] [--port N] [--no-build] [--poll]`, `doctor [RUN_ID]`, `env [RUN_ID]`, `cli [RUN_ID] -- <nodit args>`, `api [RUN_ID] <METHOD> <PATH> [JSON]`, `down [RUN_ID]`. `RUN_ID` defaults to the last run started from this checkout (`.verify/last-run`). Per-run layout: `.verify/runs/<RUN_ID>/{run.env, server.log, home/, evidence/}`.
 
 ## Feature map
 

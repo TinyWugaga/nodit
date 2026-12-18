@@ -14,8 +14,9 @@ die() { echo "nodit-verify: $*" >&2; exit 1; }
 usage() {
   cat <<'EOF'
 nodit-verify build                         npm run build (typecheck + UI + CLI bundle)
-nodit-verify up [--fixture demo|nodit|empty] [--port N] [--no-build]
-                                            copy fixture, start the built server, wait until usable
+nodit-verify up [--fixture demo|nodit|empty] [--port N] [--no-build] [--poll]
+                                            copy fixture, start the built server, wait until usable;
+                                            --poll sets watch.usePolling in the copy (no FSEvents, e.g. sandboxed shells)
 nodit-verify doctor [RUN_ID]               read-only: is this instance ours, alive, fresh, usable?
 nodit-verify env [RUN_ID]                  print RUN_DIR / PROJECT / URL / EVIDENCE as shell exports
 nodit-verify cli [RUN_ID] -- <nodit args>  run the built CLI against the run's project, transcript into evidence
@@ -51,12 +52,13 @@ resolve_run() {
 cmd_build() { (cd "$REPO" && npm run build); }
 
 cmd_up() {
-  local fixture=demo port="" build=1
+  local fixture=demo port="" build=1 poll=0
   while (($#)); do
     case $1 in
       --fixture) fixture=$2; shift 2 ;;
       --port) port=$2; shift 2 ;;
       --no-build) build=0; shift ;;
+      --poll) poll=1; shift ;;
       *) die "unknown flag: $1" ;;
     esac
   done
@@ -76,6 +78,10 @@ cmd_up() {
     *) die "unknown fixture: $fixture" ;;
   esac
   rm -f "$project/.nodit/writer.lock" "$project/.nodit/owner.json" "$project/.nodit/token"
+  if ((poll)); then
+    [[ -f "$project/nodit.config.json" ]] || die "--poll needs a fixture with nodit.config.json (not empty)"
+    node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f,"utf8"));c.watch={...c.watch,usePolling:true};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' "$project/nodit.config.json"
+  fi
   # a second project inside the browse root, for project-switch journeys
   cp -R "$REPO/examples/nodit" "$home/project-b"
   rm -f "$home/project-b/.nodit/writer.lock" "$home/project-b/.nodit/owner.json" "$home/project-b/.nodit/token"
@@ -94,6 +100,7 @@ PORT=$port
 URL=http://127.0.0.1:$port
 PID=$pid
 FIXTURE=$fixture
+POLL=$poll
 EVIDENCE=$RUN_DIR/evidence
 EOF
   echo "$RUN_ID" >"$LAST"
@@ -127,7 +134,7 @@ cmd_doctor() {
   check "UI page carries write token" "curl -fsS '$URL/' | grep -q 'name=\"nodit-token\"'"
   check "build newer than sources" "! build_stale"
   local docs; docs=$(curl -fsS "$URL/api/project" 2>/dev/null | node -pe 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));`${s.initialized?"initialized":"NOT initialized"}, ${s.docs.length} docs`' 2>/dev/null || echo '?')
-  echo "info  $docs (fixture=$FIXTURE)"
+  echo "info  $docs (fixture=$FIXTURE, poll=${POLL:-0})"
   ((ok)) || exit 1
 }
 

@@ -34,9 +34,9 @@ Each feature file starts with an H1 and one paragraph of user-visible behavior, 
 | --- | --- | --- |
 | Edit a card in the Inspector | [inspector-edit.md](./inspector-edit.md) | 2026-12-18 (sidebar entry, status via Dropdown, file diff) |
 | Create a card from the CLI | [cli-new-card.md](./cli-new-card.md) | 2026-12-18 (`new task` with server running, live sidebar, invalid kind) |
-| Live sync of external file edits | [file-sync.md](./file-sync.md) | not yet driven |
+| Live sync of external file edits | [file-sync.md](./file-sync.md) | 2026-12-18 with `--poll` (edit, add, delete, invalid) |
 | Tasks board | [tasks-board.md](./tasks-board.md) | 2026-12-18 (open, filter; `tasks-drag` unreachable with synthetic drag) |
 | Architecture view | [architecture-view.md](./architecture-view.md) | 2026-12-18 (open, mermaid, card link) |
-| Switch project | [project-switch.md](./project-switch.md) | not yet driven |
+| Switch project | [project-switch.md](./project-switch.md) | 2026-12-18 (outside root, open by path, recent, second tab) |
 
 Not mapped yet: Spec lanes on the Graph Canvas and the link toggle (`L`), `nodit init` (UI rocket button / banner, `--fixture empty`), legacy JSON import, AI review attachments (`docs/reviews/`), Add Node from the canvas, link editing.

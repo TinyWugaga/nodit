@@ -18,15 +18,17 @@ When a person or an AI edits a card's markdown directly, the server's watcher re
 Preconditions:
 
 - Baseline, fixture `demo`; browser open on Graph Canvas, T-001 selected in the Inspector.
+- If the shell is sandboxed (Claude Code's default Bash), start with `$B up --poll`; otherwise no edit below ever reaches the UI.
 
 - **Edit.** `sed -i '' 's/^status: .*/status: blocked/' $PROJECT/docs/tasks/T-001-card-node.md`. Within a few seconds the Inspector's Status Dropdown reads `Blocked` and the canvas node shows `BLOCKED`, with no reload.
 - **Add.** Copy T-005's file to `T-099-sync-probe.md` and change its `id:` to `T-099` and `title:`. `find "T-099"` returns a sidebar entry.
 - **Delete.** `rm` that file. `find "T-099"` returns nothing.
-- **Invalid.** Break T-002's frontmatter (remove the closing `---`). The `Diagnostics` count in the sidebar increases and T-002's Inspector is read-only.
+- **Invalid.** Break T-002's frontmatter (remove the closing `---`). The `Diagnostics` count in the sidebar increases with an entry for `docs/tasks/T-002-…` (`frontmatter 缺少結尾的 ---`), and T-002's Inspector shows `LOCKED`, a warning and a `用 raw 編輯修正` button. The API's top-level `diagnostics` does not list parse errors; check the sidebar.
 - **Proof.** Screenshot after each step under `$EVIDENCE/file-sync/`, with the `sed`/`rm` command recorded alongside.
 
 ## Gotchas
 
 - These edits are the user path for this feature (external editors), unlike other features where editing files would be cheating.
 - The watcher is debounced; poll with `find` for up to ~5 s instead of a fixed sleep.
+- On 2026-12-18 a run without `--poll` from a sandboxed shell never picked up the edit (API still `done` after 6 s), while a plain chokidar script also received no FSEvents there; with `--poll` every step passed within 3 s. Polling is a different code path from the FSEvents default users get, so a pass under `--poll` does not prove native watching.
 - An Inspector with an unsaved draft for the same card shows a conflict instead of silently taking the file change.
