@@ -1,4 +1,4 @@
-import path from 'node:path'
+import { basename } from './bytes'
 import { kindOfId } from './domain'
 import type { ParsedDoc } from './parse'
 import type { Diagnostic, SpecAdr } from './protocol'
@@ -22,7 +22,7 @@ export function revOf(docs: ParsedDoc[], id: string): RevResult {
   if (!kindOfId(id)) return { ok: false, message: `不是卡片 ID：${id}` }
   const res = cardResolver(docs)(id)
   if (res.state === 'invalid') return { ok: false, message: `${id} 無法唯一判定：有多個檔案使用這個 ID` }
-  const broken = docs.filter((d) => !d.card && path.posix.basename(d.path).startsWith(id))
+  const broken = docs.filter((d) => !d.card && basename(d.path).startsWith(id))
   if (broken.length) return { ok: false, message: `${id} 的檔案目前解析失敗：${broken.map((d) => d.path).join('、')}` }
   if (res.state === 'missing') return { ok: false, message: `找不到 ${id}` }
   return { ok: true, rev: res.doc.bodyBlob!, path: res.doc.path }
