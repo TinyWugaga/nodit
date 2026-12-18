@@ -1,0 +1,201 @@
+#!/usr/bin/env bash
+# Verification harness for Nodit. Every instance it starts is isolated:
+# its own copy of a fixture project, its own HOME (so ~/.nodit/recent.json and
+# the browse root stay inside the run), its own free port. It never touches a
+# server it did not start.
+set -euo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../../.." && pwd)"
+RUNS="$REPO/.verify/runs"
+LAST="$REPO/.verify/last-run"
+
+die() { echo "nodit-verify: $*" >&2; exit 1; }
+
+usage() {
+  cat <<'EOF'
+nodit-verify build                         npm run build (typecheck + UI + CLI bundle)
+nodit-verify up [--fixture demo|nodit|empty] [--port N] [--no-build] [--poll]
+                                            copy fixture, start the built server, wait until usable;
+                                            --poll sets watch.usePolling in the copy (no FSEvents, e.g. sandboxed shells)
+nodit-verify doctor [RUN_ID]               read-only: is this instance ours, alive, fresh, usable?
+nodit-verify env [RUN_ID]                  print RUN_DIR / PROJECT / URL / EVIDENCE as shell exports
+nodit-verify cli [RUN_ID] -- <nodit args>  run the built CLI against the run's project, transcript into evidence
+nodit-verify api [RUN_ID] <METHOD> <PATH> [JSON]  call the run's API with its write token
+nodit-verify down [RUN_ID]                 stop the server this run started, delete scratch, keep evidence
+RUN_ID defaults to the last run started from this checkout.
+EOF
+}
+
+newest_src() { find "$REPO/src" "$REPO/core" "$REPO/server" "$REPO/index.html" "$REPO/vite.config.ts" -type f -exec stat -f '%m' {} + | sort -n | tail -1; }
+build_stale() {
+  [[ -f "$REPO/dist/index.html" && -f "$REPO/dist-server/cli.mjs" ]] || return 0
+  local built; built=$(stat -f '%m' "$REPO/dist-server/cli.mjs")
+  (( $(newest_src) > built ))
+}
+
+free_port() {
+  local p=${1:-4419}
+  while lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; do p=$((p + 1)); done
+  echo "$p"
+}
+
+resolve_run() {
+  local id=${1:-}
+  [[ -n "$id" ]] || { [[ -f "$LAST" ]] || die "no run started yet; run 'nodit-verify up'"; id=$(cat "$LAST"); }
+  [[ -d "$RUNS/$id" ]] || die "unknown run: $id"
+  RUN_ID=$id
+  RUN_DIR="$RUNS/$id"
+  # shellcheck disable=SC1091
+  source "$RUN_DIR/run.env"
+}
+
+cmd_build() { (cd "$REPO" && npm run build); }
+
+cmd_up() {
+  local fixture=demo port="" build=1 poll=0
+  while (($#)); do
+    case $1 in
+      --fixture) fixture=$2; shift 2 ;;
+      --port) port=$2; shift 2 ;;
+      --no-build) build=0; shift ;;
+      --poll) poll=1; shift ;;
+      *) die "unknown flag: $1" ;;
+    esac
+  done
+  if build_stale; then
+    ((build)) || die "dist/ or dist-server/ is older than src/core/server; drop --no-build"
+    echo "build is stale, rebuilding…"
+    cmd_build >/dev/null
+  fi
+  port=$(free_port "${port:-4419}")
+  RUN_ID="$(date +%Y%m%d-%H%M%S)-$$"
+  RUN_DIR="$RUNS/$RUN_ID"
+  local home="$RUN_DIR/home" project="$RUN_DIR/home/project"
+  mkdir -p "$home" "$RUN_DIR/evidence"
+  case $fixture in
+    demo|nodit) cp -R "$REPO/examples/$fixture" "$project" ;;
+    empty) mkdir -p "$project" ;;
+    *) die "unknown fixture: $fixture" ;;
+  esac
+  rm -f "$project/.nodit/writer.lock" "$project/.nodit/owner.json" "$project/.nodit/token"
+  if ((poll)); then
+    [[ -f "$project/nodit.config.json" ]] || die "--poll needs a fixture with nodit.config.json (not empty)"
+    node -e 'const fs=require("fs"),f=process.argv[1],c=JSON.parse(fs.readFileSync(f,"utf8"));c.watch={...c.watch,usePolling:true};fs.writeFileSync(f,JSON.stringify(c,null,2)+"\n")' "$project/nodit.config.json"
+  fi
+  # a second project inside the browse root, for project-switch journeys
+  cp -R "$REPO/examples/nodit" "$home/project-b"
+  rm -f "$home/project-b/.nodit/writer.lock" "$home/project-b/.nodit/owner.json" "$home/project-b/.nodit/token"
+
+  cd "$REPO"
+  HOME="$home" nohup node dist-server/cli.mjs "$project" --port "$port" >"$RUN_DIR/server.log" 2>&1 </dev/null &
+  local pid=$!
+  disown
+  echo "$pid" >"$RUN_DIR/server.pid"
+  cat >"$RUN_DIR/run.env" <<EOF
+RUN_ID=$RUN_ID
+RUN_DIR=$RUN_DIR
+PROJECT=$(cd "$project" && pwd -P)
+HOME_DIR=$home
+PORT=$port
+URL=http://127.0.0.1:$port
+PID=$pid
+FIXTURE=$fixture
+POLL=$poll
+EVIDENCE=$RUN_DIR/evidence
+EOF
+  echo "$RUN_ID" >"$LAST"
+
+  # ready = the API serves a snapshot of OUR project with cards in it and the UI page carries a token
+  local i
+  for i in $(seq 1 50); do
+    kill -0 "$pid" 2>/dev/null || { cat "$RUN_DIR/server.log"; die "server exited during startup"; }
+    if curl -fsS "http://127.0.0.1:$port/api/project" -o "$RUN_DIR/snapshot.json" 2>/dev/null &&
+      curl -fsS "http://127.0.0.1:$port/" | grep -q 'name="nodit-token"'; then
+      echo "ready: run=$RUN_ID url=http://127.0.0.1:$port pid=$pid fixture=$fixture"
+      echo "evidence: $RUN_DIR/evidence"
+      return 0
+    fi
+    sleep 0.2
+  done
+  die "server did not become ready in 10s; see $RUN_DIR/server.log"
+}
+
+cmd_doctor() {
+  resolve_run "${1:-}"
+  local ok=1
+  check() { if eval "$2" 2>/dev/null; then echo "ok    $1"; else echo "FAIL  $1"; ok=0; fi; }
+  check "pid $PID alive" "kill -0 $PID 2>/dev/null"
+  check "port $PORT owned by pid $PID" "lsof -nP -a -p $PID -iTCP:$PORT -sTCP:LISTEN >/dev/null 2>&1"
+  local health; health=$(curl -fsS "$URL/api/health" 2>/dev/null || echo '{}')
+  check "health.root is this run's project" "[[ \$(node -pe 'JSON.parse(process.argv[1]).root' '$health' 2>/dev/null) == '$PROJECT' ]]"
+  check "owner.json matches health (session + owner)" "node -e '
+    const h=JSON.parse(process.argv[1]); const o=JSON.parse(require(\"fs\").readFileSync(\"$PROJECT/.nodit/owner.json\",\"utf8\"));
+    process.exit(h.sessionId===o.sessionId&&h.ownerId===o.ownerId?0:1)' '$health'"
+  check "UI page carries write token" "curl -fsS '$URL/' | grep -q 'name=\"nodit-token\"'"
+  check "build newer than sources" "! build_stale"
+  local docs; docs=$(curl -fsS "$URL/api/project" 2>/dev/null | node -pe 'const s=JSON.parse(require("fs").readFileSync(0,"utf8"));`${s.initialized?"initialized":"NOT initialized"}, ${s.docs.length} docs`' 2>/dev/null || echo '?')
+  echo "info  $docs (fixture=$FIXTURE, poll=${POLL:-0})"
+  ((ok)) || exit 1
+}
+
+cmd_env() {
+  resolve_run "${1:-}"
+  printf 'export RUN_ID=%q RUN_DIR=%q PROJECT=%q URL=%q PORT=%q EVIDENCE=%q\n' "$RUN_ID" "$RUN_DIR" "$PROJECT" "$URL" "$PORT" "$EVIDENCE"
+}
+
+cmd_cli() {
+  local id=""
+  [[ ${1:-} != "--" ]] && { id=$1; shift; }
+  [[ ${1:-} == "--" ]] || die "usage: nodit-verify cli [RUN_ID] -- <nodit args>"
+  shift
+  resolve_run "$id"
+  local n; n=$(find "$EVIDENCE" -name 'cli-*.txt' | wc -l | tr -d ' ')
+  local out="$EVIDENCE/cli-$((n + 1)).txt" code=0
+  local stdout stderr
+  stdout=$(mktemp); stderr=$(mktemp)
+  (cd "$PROJECT" && HOME="$HOME_DIR" node "$REPO/dist-server/cli.mjs" "$@" >"$stdout" 2>"$stderr") || code=$?
+  { echo "\$ (cd $PROJECT) nodit $*"; echo "--- stdout"; cat "$stdout"; echo "--- stderr"; cat "$stderr"; echo "--- exit $code"; } >"$out"
+  cat "$stdout"; cat "$stderr" >&2
+  rm -f "$stdout" "$stderr"
+  echo "[transcript: $out]" >&2
+  return $code
+}
+
+cmd_api() {
+  local id=""
+  [[ ${1:-} =~ ^[0-9]{8}- ]] && { id=$1; shift; }
+  resolve_run "$id"
+  local method=$1 path=$2 body=${3:-}
+  local token session
+  token=$(curl -fsS "$URL/" | sed -n 's/.*name="nodit-token" content="\([^"]*\)".*/\1/p')
+  session=$(curl -fsS "$URL/api/health" | node -pe 'JSON.parse(require("fs").readFileSync(0,"utf8")).sessionId')
+  curl -sS -X "$method" "$URL$path" -H 'Content-Type: application/json' -H "Origin: $URL" \
+    -H "X-Nodit-Token: $token" -H "X-Nodit-Session: $session" ${body:+--data "$body"}
+  echo
+}
+
+cmd_down() {
+  resolve_run "${1:-}"
+  if kill -0 "$PID" 2>/dev/null; then
+    kill -TERM "$PID"
+    for _ in $(seq 1 25); do kill -0 "$PID" 2>/dev/null || break; sleep 0.2; done
+    kill -0 "$PID" 2>/dev/null && kill -KILL "$PID"
+  fi
+  cp "$RUN_DIR/server.log" "$EVIDENCE/server.log" 2>/dev/null || true
+  rm -rf "$RUN_DIR/home" "$RUN_DIR/snapshot.json" "$RUN_DIR/server.pid"
+  echo "stopped run $RUN_ID; evidence kept at $EVIDENCE"
+  ls -1 "$EVIDENCE"
+}
+
+sub=${1:-}; shift || true
+case $sub in
+  build) cmd_build ;;
+  up) cmd_up "$@" ;;
+  doctor) cmd_doctor "$@" ;;
+  env) cmd_env "$@" ;;
+  cli) cmd_cli "$@" ;;
+  api) cmd_api "$@" ;;
+  down) cmd_down "$@" ;;
+  ""|-h|--help) usage ;;
+  *) usage; exit 1 ;;
+esac

@@ -6,3 +6,4 @@ dist-server
 **/.nodit/writer.lock
 **/.nodit/owner.json
 **/.nodit/token
+.verify
