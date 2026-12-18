@@ -50,6 +50,16 @@ describe('architecture renderer', () => {
     expect(html).toContain('styled')
   })
 
+  it('drops author-written classes in untrusted mode but keeps the renderer\'s own', () => {
+    const md = '<span class="btn primary">fake</span>\n\n- [ ] finding\n\n```\nx\n```\n'
+    const { html } = renderMarkdown(md, known, purify, { untrusted: true })
+    expect(html).not.toMatch(/btn|primary/)
+    expect(html).toContain('fake')
+    expect(html).toContain('class="task-box"')
+    expect(html).toContain('<pre class="code">')
+    expect(render(md).html).toContain('class="btn primary"')
+  })
+
   it('builds a table of contents with unique, prefixed ids', () => {
     const { html, toc } = render('# Title\n\n## 概觀\n\n### 細節\n\n## 概觀\n')
     expect(toc).toEqual([

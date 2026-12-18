@@ -1,4 +1,4 @@
-import type { DOMPurify } from 'dompurify'
+import type { DOMPurify, UponSanitizeAttributeHook } from 'dompurify'
 import { Marked, type Token, type Tokens } from 'marked'
 import { CARD_KINDS, ID_PREFIX_SOURCE, ID_RULES } from '../../core/domain'
 
@@ -58,12 +58,22 @@ export function parseTree(src: string): TreeLine[] {
   return roots
 }
 
+const RENDERER_CLASSES = new Set(['card-ref', 'card-ref is-missing', 'mermaid-block', 'tree-ref', 'code', 'task-box'])
+
 /**
  * Markdown → sanitized HTML. Card codes become links at the token level (so code spans, fenced
  * code, existing links and mermaid blocks are never touched); mermaid sources are returned
  * separately and rendered later into placeholders.
+ *
+ * `untrusted` (AI-written reviews): only the classes this renderer emits survive, so raw HTML in
+ * the body cannot borrow app classes to pass itself off as UI.
  */
-export function renderMarkdown(markdown: string, knownIds: Set<string>, purify: DOMPurify): RenderedDoc {
+export function renderMarkdown(
+  markdown: string,
+  knownIds: Set<string>,
+  purify: DOMPurify,
+  { untrusted = false }: { untrusted?: boolean } = {},
+): RenderedDoc {
   const mermaid: string[] = []
   const treeSources: string[] = []
   const toc: TocEntry[] = []
@@ -120,12 +130,21 @@ export function renderMarkdown(markdown: string, knownIds: Set<string>, purify: 
     },
   })
 
-  const sanitize = (raw: string) =>
-    purify.sanitize(raw, {
-      ADD_ATTR: ['data-card', 'data-mermaid', 'data-tab', 'data-checked'],
-      FORBID_TAGS: ['style', 'iframe', 'form', 'input', 'textarea', 'select', 'button', 'object', 'embed'],
-      FORBID_ATTR: ['style'],
-    })
+  const dropForeignClass: UponSanitizeAttributeHook = (_node, data) => {
+    if (data.attrName === 'class' && !RENDERER_CLASSES.has(data.attrValue)) data.keepAttr = false
+  }
+  const sanitize = (raw: string) => {
+    if (untrusted) purify.addHook('uponSanitizeAttribute', dropForeignClass)
+    try {
+      return purify.sanitize(raw, {
+        ADD_ATTR: ['data-card', 'data-mermaid', 'data-tab', 'data-checked'],
+        FORBID_TAGS: ['style', 'iframe', 'form', 'input', 'textarea', 'select', 'button', 'object', 'embed'],
+        FORBID_ATTR: ['style'],
+      })
+    } finally {
+      if (untrusted) purify.removeHook('uponSanitizeAttribute', dropForeignClass)
+    }
+  }
   const html = sanitize(marked.parse(markdown, { async: false }) as string)
   const toNode = (n: TreeLine): TreeNode => ({
     name: n.name,

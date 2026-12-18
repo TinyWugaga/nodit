@@ -74,8 +74,12 @@
 
 - [ ] **P2 用 canary 偵測 CLI 行為漂移。** 0010 已經承認測試只能固定參數，固定不了 `--restricted` 的行為。修法：把第二輪 spike 的 fixture（repo hook、`.mcp.json`、`.env`、外部 symlink）做成自動檢查。server 第一次啟用按鈕時，針對目前的 `claude --version` 跑一次，結果依版本快取。不通過就把按鈕降級成「複製評估指令」。
 
-- [ ] **P3 review 渲染時去掉 `class` 屬性。** `src/architecture/render.ts:124-126` 禁了 `style`，但沒有禁 `class`，正文可以借用 app 的 class 偽裝成 UI 元件。修法：review viewer 的 sanitize 加上 `FORBID_ATTR: ['class']`；卡片與 Architecture 頁需要 class，所以不改共用設定。
+- [x] **P3 review 渲染時去掉 `class` 屬性。** `src/architecture/render.ts:124-126` 禁了 `style`，但沒有禁 `class`，正文可以借用 app 的 class 偽裝成 UI 元件。修法：review viewer 的 sanitize 加上 `FORBID_ATTR: ['class']`；卡片與 Architecture 頁需要 class，所以不改共用設定。
+
+  已處理：沒有用 `FORBID_ATTR: ['class']`，因為 review 的 Findings 勾選框（`task-box`）與程式碼區塊（`code`）也靠 class 套樣式，整個禁掉會讓它們失去樣式。改成 `renderMarkdown` 加 `untrusted` 選項：只保留 renderer 自己輸出的 class，正文寫的其他 class 一律丟棄。只有 review viewer 開啟這個選項。
 
 - [ ] **P3 同時執行上限改成「每個專案」。** registry 是每個 context 一份，切換期間新舊 context 的 job 加起來可能超過 2。由於切換時會先取消舊 job，實際超出的時間很短。修法：措辭改成「每個專案同時最多 2 個」。
 
-- [ ] **P3 spawn 規則寫明 stdin 設為 `ignore`。** spike 是這樣跑的，Decision 卻沒寫。stdin 若保持開啟，CLI 可能等待輸入。
+- [x] **P3 spawn 規則寫明 stdin 設為 `ignore`。** spike 是這樣跑的，Decision 卻沒寫。stdin 若保持開啟，CLI 可能等待輸入。
+
+  已處理：SPEC-003 的 spawn 規則補上 `stdio: ['ignore', 'pipe', 'pipe']`。

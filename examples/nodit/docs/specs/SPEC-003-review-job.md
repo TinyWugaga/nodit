@@ -35,7 +35,7 @@ claude -p <prompt> --restricted --strict-mcp-config --tools Read,Grep,Glob
 | `--permission-mode dontAsk` | 任何需要核准的呼叫直接拒絕，不會卡住等待確認 |
 
 - 參數順序：prompt 必須緊接在 `-p` 之後。`--disallowedTools` 是 variadic 參數，prompt 若接在它後面會被當成規則吃掉，CLI 回報「沒有提供輸入」。
-- server 用 `child_process.spawn` 加參數陣列執行，不經過 shell。cwd 是專案根目錄，env 繼承 Nodit 啟動時的環境。
+- server 用 `child_process.spawn` 加參數陣列執行，不經過 shell。cwd 是專案根目錄，env 繼承 Nodit 啟動時的環境。stdin 設為 `'ignore'`（`stdio: ['ignore', 'pipe', 'pipe']`）：stdin 保持開啟時 CLI 可能等待輸入，job 會卡到逾時。
 
 ### `target_rev`
 

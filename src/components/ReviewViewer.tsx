@@ -24,7 +24,7 @@ export function ReviewViewer() {
   )
   const review = reviews.find((r) => r.docKey === openReview)
   const known = useMemo(() => new Set(docs.flatMap((d) => (d.card ? [d.card.id] : []))), [docs])
-  const html = useMemo(() => (review?.body.trim() ? renderMarkdown(review.body, known, DOMPurify).html : ''), [review?.body, known])
+  const html = useMemo(() => (review?.body.trim() ? renderMarkdown(review.body, known, DOMPurify, { untrusted: true }).html : ''), [review?.body, known])
   const panel = useRef<HTMLDivElement>(null)
   const heading = useRef<HTMLHeadingElement>(null)
   const opener = useRef<HTMLElement | null>(null)

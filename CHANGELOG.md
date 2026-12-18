@@ -37,6 +37,7 @@
 ### Security
 
 - Nodit 頁面加上 Content-Security-Policy。卡片、review、Architecture 正文裡指向其他網站的圖片與影音不再載入，避免 markdown 被寫入 `![](https://…?d=…)` 時，打開頁面就把內容送到外部。站內與 `data:` 圖片不受影響。
+- review viewer 只保留 Nodit 自己輸出的 class，正文裡手寫 HTML 的 class 會被移除，避免 review 內容借用 app 的樣式偽裝成按鈕或其他 UI 元件。
 
 ## [0.5.0] - 2026-10-25
 
