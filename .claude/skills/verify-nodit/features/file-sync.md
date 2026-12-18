@@ -30,5 +30,5 @@ Preconditions:
 
 - These edits are the user path for this feature (external editors), unlike other features where editing files would be cheating.
 - The watcher is debounced; poll with `find` for up to ~5 s instead of a fixed sleep.
-- On 2026-12-18 a run without `--poll` from a sandboxed shell never picked up the edit (API still `done` after 6 s), while a plain chokidar script also received no FSEvents there; with `--poll` every step passed within 3 s. Polling is a different code path from the FSEvents default users get, so a pass under `--poll` does not prove native watching.
+- On 2026-12-18 a run without `--poll` from a sandboxed shell never picked up the edit (API still `done` after 6 s), while a plain chokidar script also received no FSEvents there; with `--poll` every step passed within 3 s. Polling is a different code path from the FSEvents default users get, so a pass under `--poll` does not prove native watching. The same day, `up` without `--poll` from the user's own (unsandboxed) terminal picked up the edit, the added file and the deletion within ~200 ms each (checked through `/api/project`, not the UI). To re-check native watching, run outside the sandbox (e.g. Claude Code's `run_in_terminal`).
 - An Inspector with an unsaved draft for the same card shows a conflict instead of silently taking the file change.
