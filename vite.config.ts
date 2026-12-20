@@ -2,7 +2,7 @@ import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
 import { readOwner, readToken } from './core/owner.ts'
-import { DEV_CSP, ONLINE_CSP } from './server/csp.ts'
+import { DEV_CSP, ONLINE_META_CSP } from './server/csp.ts'
 
 const project = path.resolve(process.env.NODIT_PROJECT ?? 'examples/demo')
 const serverPort = Number(process.env.NODIT_PORT ?? 4319)
@@ -34,20 +34,18 @@ function noditDevToken(): Plugin {
   }
 }
 
-/** Static hosts send no headers, so the online build carries its CSP in the page. */
+/** Vercel sends the full CSP as a header; the page also carries it so `vite preview` and other hosts enforce it. */
 function onlineCsp(): Plugin {
   return {
     name: 'nodit-online-csp',
     apply: 'build',
     transformIndexHtml(html) {
-      return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${ONLINE_CSP}" />`)
+      return html.replace('<head>', `<head>\n    <meta http-equiv="Content-Security-Policy" content="${ONLINE_META_CSP}" />`)
     },
   }
 }
 
 export default defineConfig(({ mode }) => ({
-  // the online viewer is served from a sub-path such as https://<user>.github.io/nodit/
-  base: mode === 'online' ? './' : '/',
   plugins: [react(), mode === 'online' ? onlineCsp() : noditDevToken()],
   server: {
     port: 5173,
