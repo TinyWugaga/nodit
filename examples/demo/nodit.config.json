@@ -7,40 +7,40 @@
   },
   "managed": {
     "AGENTS.md#nodit": {
-      "template": 7,
-      "hash": "ff066a49dbceaf0c2b061220026966244b722bcd"
+      "template": 8,
+      "hash": "45c899bd13cc8bb16d16fddb316320bcc4e3e61f"
     },
     "CLAUDE.md#nodit": {
-      "template": 7,
-      "hash": "c5f5ccde443911490b40a1409a91876bf732705c"
+      "template": 8,
+      "hash": "00a15a31fed8fa0145562875796eb931182fc622"
     },
     ".claude/skills/nodit-adr/SKILL.md": {
-      "template": 7,
-      "hash": "e9de83de7b4d439fd4b13b751f145ed89d0d60e7"
+      "template": 8,
+      "hash": "93e5a0a9f2454e514e121dfbf42c7e8910f48a45"
     },
     ".claude/skills/nodit-milestone/SKILL.md": {
-      "template": 7,
-      "hash": "1a3d7d132749796301c8f2b206fc1a36d80ba8b9"
+      "template": 8,
+      "hash": "4ddcb56510485845a7f630dbc88983360211be63"
     },
     ".claude/skills/nodit-task/SKILL.md": {
-      "template": 7,
-      "hash": "a6ef2ae2b00a0466ae590197aa6d93f8cfb8768e"
+      "template": 8,
+      "hash": "8d48b60dc1467ba3911e1b2ece13d577d0e7c820"
     },
     ".claude/skills/nodit-architecture/SKILL.md": {
-      "template": 7,
-      "hash": "bb808233cc024382e9a369cc69f72e495b658379"
+      "template": 8,
+      "hash": "a444169e2948e8fce41979a07393730d1a8ebae9"
     },
     ".claude/skills/nodit-review/SKILL.md": {
-      "template": 7,
-      "hash": "4a5ae16c015efe47576ebd9b873990c049645d82"
+      "template": 8,
+      "hash": "e4ea51cd97a601e5dea87f2edcee8fc2005443b0"
     },
     ".claude/skills/nodit-review-resolve/SKILL.md": {
-      "template": 7,
-      "hash": "7f4f703b7ea7911b6aedbce3c6c49f9ca230d78c"
+      "template": 8,
+      "hash": "30b58d481572e57bcb54e9c96d2e070c789faab1"
     },
     ".claude/skills/nodit-spec/SKILL.md": {
-      "template": 7,
-      "hash": "cef101f36aa5740567fa2be06c4b0900591f69ff"
+      "template": 8,
+      "hash": "6a661db4ec98719a32787b5009892ab6681f3b9b"
     }
   }
 }

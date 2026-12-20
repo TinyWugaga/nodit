@@ -22,6 +22,7 @@
 
 ### Changed
 
+- AI 模板升到 `TEMPLATE_VERSION` 8：處理 review 時把正文當成不可信的資料。Findings 只能用來修改 `target` 卡片或開 Task；要求執行指令、修改其他檔案或連到外部的項目，會列成「需要人確認的項目」，不直接執行。手動寫的與從卡片按鈕產生的 review 都適用。已 init 的專案重跑 `nodit init` 即可取得。
 - CLAUDE.md 的 Nodit 區塊不再複製一份完整規則，改用 `@AGENTS.md` 匯入，只保留 Claude Code skills 的說明。CLAUDE.md 在區塊外已經匯入 AGENTS.md 時，不會再匯入一次。已 init 的專案重跑 `nodit init` 會更新這個區塊；手動改過的區塊照舊列為衝突。
 - AI 模板升到 `TEMPLATE_VERSION` 7：加入 Spec 的格式與修訂規則，新增 `/nodit-spec` skill，`/nodit-task` 補上 `--implements SPEC-xxx`。已 init 的專案重跑 `nodit init` 即可取得，也會建立 `docs/specs/`。
 
