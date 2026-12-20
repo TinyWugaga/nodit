@@ -1,9 +1,11 @@
+import { readdir, readFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '../core/config'
 import { crossValidate, scanDocs, scanReviews } from '../core/scan'
 import { convertAdr, convertReview, convertSpec, EXAMPLE, SyncError, syncExample } from '../scripts/sync-example'
+import { countChecklist } from '../src/reviews'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 
@@ -100,6 +102,21 @@ describe('convertReview', () => {
 describe(`${EXAMPLE}`, () => {
   it('is in sync with docs/ (run npm run sync:example)', async () => {
     expect(await syncExample(ROOT, { check: true })).toEqual([])
+  })
+
+  it('keeps each spec status in step with its acceptance criteria', async () => {
+    const dir = join(ROOT, 'docs/specs')
+    const drift: string[] = []
+    for (const name of (await readdir(dir)).filter((f) => f.endsWith('.md'))) {
+      const src = await readFile(join(dir, name), 'utf8')
+      const status = /^- 狀態：(\w+)/m.exec(src)?.[1]
+      const criteria = /^## Acceptance Criteria\n([\s\S]*?)(?=^## |(?![\s\S]))/m.exec(src)?.[1] ?? ''
+      const c = countChecklist(criteria)
+      if (!c) continue
+      if (c.open === 0 && (status === 'Draft' || status === 'Approved')) drift.push(`${name}：驗收條件全勾，狀態仍是 ${status}`)
+      if (c.open > 0 && status === 'Implemented') drift.push(`${name}：狀態是 Implemented，還有 ${c.open} 項驗收條件未勾`)
+    }
+    expect(drift).toEqual([])
   })
 
   it('parses without errors in Nodit', async () => {

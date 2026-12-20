@@ -2,14 +2,14 @@
 id: ADR-011
 type: adr
 title: 線上版：以 GitHub repo 作為資料來源
-status: proposed
+status: accepted
 date: 2026-12-19
 relates: [ADR-003]
 ---
 
 ## Context
 
-- 狀態：Proposed
+- 狀態：Accepted（2026-12-21，唯讀線上版隨 #25–#27 上線；「提交修改」開 PR 的寫入流程尚未實作）
 - 日期：2026-12-19
 - 延伸：0003 的資料來源與寫入協定（本地版不變）
 
