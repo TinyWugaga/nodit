@@ -1,7 +1,7 @@
 ---
 name: nodit-architecture
 description: 在這個專案撰寫、補完或更新架構文件（docs/ARCHITECTURE.md）時使用，包括 nodit init 之後填寫骨架，以及新增元件、調整資料夾結構、接受 ADR 之後同步文件。依 Nodit Architecture 頁的格式寫 mermaid、nodit-tree 與卡片代號。
-# nodit-managed v7
+# nodit-managed v8
 ---
 
 # 撰寫或更新架構文件（Nodit 格式）
