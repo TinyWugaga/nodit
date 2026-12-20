@@ -2,7 +2,7 @@
 id: SPEC-002
 type: spec
 title: Spec 卡片與 ADR 版本追蹤
-status: draft
+status: implemented
 date: 2026-10-30
 implements: [ADR-009]
 adr_rev:

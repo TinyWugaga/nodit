@@ -2,14 +2,14 @@
 id: ADR-005
 type: adr
 title: Tasks view：追蹤任務執行狀態
-status: proposed
+status: accepted
 date: 2026-10-22
 relates: [ADR-003]
 ---
 
 ## Context
 
-- 狀態：Proposed
+- 狀態：Accepted（2026-12-21 補記：Tasks 頁已於 2026-10-23 隨 #1 上線；Proposed 2026-10-22）
 - 日期：2026-10-22（同日修訂：統計改為只算已存檔的值）
 - 延伸：0003 的資料來源與寫入協定
 
