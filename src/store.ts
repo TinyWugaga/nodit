@@ -670,7 +670,7 @@ export const useProject = create<State>()(
         },
 
         switcherOpen: false,
-        setSwitcherOpen: (switcherOpen) => set({ switcherOpen: switcherOpen && !client.readOnly }),
+        setSwitcherOpen: (switcherOpen) => set({ switcherOpen }),
         helpOpen: false,
         setHelpOpen: (helpOpen) => set({ helpOpen }),
         canvasEpoch: 0,

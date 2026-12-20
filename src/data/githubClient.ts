@@ -4,11 +4,10 @@ import { toClientDoc } from '../../core/parse'
 import { CONFIG_INVALID, loadConfigFrom } from '../../core/projectConfig'
 import type { Envelope, MutationResult, ProjectPayload } from '../../core/protocol'
 import { scanProject } from '../../core/snapshot'
+import { recordRecentRepo, repoLabel, type RepoTarget } from './repoTarget'
 import type { DeleteResult, DirListing, Failure, ImportResult, InitPlanView, LayoutResult, ProjectClient, RecentProjects, ReviewResult, SubscribeHandlers } from './client'
 
 export const READ_ONLY_MESSAGE = '線上版目前是唯讀，要修改請在本地用 Nodit 開啟這個 repo'
-
-export type RepoTarget = { owner: string; repo: string; ref: string | null }
 
 const TOKEN_KEY = 'nodit:github-token'
 
@@ -25,13 +24,7 @@ export function saveToken(token: string | null) {
   else sessionStorage.removeItem(TOKEN_KEY)
 }
 
-/** `?repo=owner/name&ref=branch`; null when absent or malformed. */
-export function parseRepoParam(search: string): RepoTarget | null {
-  const params = new URLSearchParams(search)
-  const m = (params.get('repo') ?? '').trim().match(/^([A-Za-z0-9-]+)\/([A-Za-z0-9._-]+?)(?:\.git)?$/)
-  if (!m) return null
-  return { owner: m[1], repo: m[2], ref: params.get('ref')?.trim() || null }
-}
+export { parseRepoParam, type RepoTarget } from './repoTarget'
 
 /** Polling HEAD costs one API request; without a token the hourly budget is 60, shared with loading. */
 const POLL_MS = { anonymous: 60_000, token: 15_000 }
@@ -58,6 +51,7 @@ export class GitHubProjectClient implements ProjectClient {
   private readonly cache: BlobCache = new Map()
   private readonly storage: Storage | undefined
   private readonly pollMs: number
+  private readonly now: () => number
   private ref: string
   private commit: string | null = null
   private rev = 0
@@ -74,10 +68,11 @@ export class GitHubProjectClient implements ProjectClient {
     this.sessionId = `github:${target.owner}/${target.repo}@${this.ref}`
     this.storage = opts.storage ?? (typeof localStorage === 'undefined' ? undefined : localStorage)
     this.pollMs = opts.pollMs ?? (opts.token ? POLL_MS.token : POLL_MS.anonymous)
+    this.now = opts.now ?? Date.now
   }
 
   get label() {
-    return `${this.target.owner}/${this.target.repo}${this.target.ref ? `@${this.target.ref}` : ''}`
+    return repoLabel(this.target)
   }
 
   private get layoutKey() {
@@ -124,7 +119,11 @@ export class GitHubProjectClient implements ProjectClient {
     await source.prefetch([...(['adr', 'milestone', 'task', 'spec', 'review'] as const).map((k) => config.paths[k])])
     const scan = await scanProject(source, config, { exists: loaded.exists, configInvalid })
     if (this.loaded) this.rev++
-    else this.rev = 1
+    else {
+      this.rev = 1
+      // only a repo that actually loaded goes into the switcher's history
+      recordRecentRepo(this.target, this.now(), this.storage)
+    }
     const snapshot = this.envelope(config.projectId, {
       name: this.target.repo,
       root: this.sessionId!,

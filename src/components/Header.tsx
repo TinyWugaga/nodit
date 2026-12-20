@@ -71,16 +71,15 @@ export function Header() {
       <div className="crumbs mono">
         <span>Workspace</span>
         <span className="crumbs__sep">/</span>
-        {readOnly ? (
-          <span className="crumbs__project" title="GitHub repo（唯讀）">
-            {projectName || '…'}
-          </span>
-        ) : (
-          <button type="button" className="crumbs__project crumbs__switch" title="切換到另一個本地專案" onClick={() => setSwitcherOpen(true)}>
-            {projectName || '…'}
-            <ChevronDown size={13} />
-          </button>
-        )}
+        <button
+          type="button"
+          className="crumbs__project crumbs__switch"
+          title={readOnly ? '開啟另一個 GitHub repo（目前的 repo 唯讀）' : '切換到另一個本地專案'}
+          onClick={() => setSwitcherOpen(true)}
+        >
+          {projectName || '…'}
+          <ChevronDown size={13} />
+        </button>
         <span className="crumbs__sep">/</span>
         <span className="view-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={view === 'graph'} className={view === 'graph' ? 'is-active' : ''} onClick={() => setView('graph')}>

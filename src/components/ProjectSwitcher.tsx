@@ -2,8 +2,11 @@ import { AlertTriangle, ArrowUp, Folder, FolderGit2, FolderOpen, History, X } fr
 import { useEffect, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import type { DirListing, RecentProjects } from '../data/client'
+import { GitHubProjectClient } from '../data/githubClient'
+import { readRecentRepos, repoLabel, sameRepo, type RecentRepo } from '../data/repoTarget'
 import { client, useProject } from '../store'
 import { Frame } from './Frame'
+import { openRepo, RepoForm } from './RepoPicker'
 
 const message = (err: unknown) => (err instanceof Error ? err.message : String(err))
 
@@ -12,8 +15,84 @@ function parentOf(p: string) {
   return i > 0 ? p.slice(0, i) : null
 }
 
-/** Open another local project on this server: type a path, pick a recent one, or browse inside the browse root. */
+/** The header's switcher: GitHub repos online, folders under the browse root locally. */
 export function ProjectSwitcher() {
+  return client instanceof GitHubProjectClient ? <RepoSwitcher current={client} /> : <FolderSwitcher />
+}
+
+const confirmLeave = (unsaved: number, what: string) => !unsaved || window.confirm(`還有 ${unsaved} 項修改沒有存檔，${what}會丟掉它們。要繼續嗎？`)
+
+function ago(ms: number, now = Date.now()) {
+  const min = Math.round((now - ms) / 60_000)
+  if (min < 1) return '剛剛'
+  if (min < 60) return `${min} 分鐘前`
+  const h = Math.round(min / 60)
+  if (h < 24) return `${h} 小時前`
+  return new Date(ms).toLocaleDateString()
+}
+
+/** Online: open another GitHub repo by reloading the page with a new `?repo=`. */
+function RepoSwitcher({ current }: { current: GitHubProjectClient }) {
+  const { open, setOpen, unsavedDrafts } = useProject(useShallow((s) => ({ open: s.switcherOpen, setOpen: s.setSwitcherOpen, unsavedDrafts: s.unsavedDrafts })))
+  const [recent, setRecent] = useState<RecentRepo[]>([])
+
+  useEffect(() => {
+    if (open) setRecent(readRecentRepos())
+  }, [open])
+
+  if (!open) return null
+  const confirm = () => confirmLeave(unsavedDrafts(), '切換 repo')
+
+  return (
+    <div className="modal" role="dialog" aria-label="開啟 GitHub repo">
+      <div className="modal__panel modal__panel--switch">
+        <Frame />
+        <header className="modal__head">
+          <span className="sec-head__tag label-caps">
+            <FolderGit2 size={12} /> Open repo
+          </span>
+          <span className="mono muted">目前：{current.label}（唯讀）</span>
+          <button type="button" className="icon-btn" aria-label="關閉" onClick={() => setOpen(false)}>
+            <X size={16} />
+          </button>
+        </header>
+
+        <div className="switch-body">
+          <section className="switch-col">
+            <RepoForm submitLabel="開啟" autoFocus confirm={confirm} />
+          </section>
+
+          <section className="switch-col">
+            <h3 className="label-caps switch-col__head">
+              <History size={12} /> Recent
+            </h3>
+            {recent.length ? (
+              <ul className="switch-list">
+                {recent.map((r) => {
+                  const isCurrent = sameRepo(r, current.target)
+                  return (
+                    <li key={repoLabel(r)}>
+                      <button type="button" disabled={isCurrent} onClick={() => confirm() && openRepo(r)}>
+                        <FolderGit2 size={14} />
+                        <span className="switch-list__name mono">{repoLabel(r)}</span>
+                        <span className="switch-list__path mono">{isCurrent ? '目前開啟' : ago(r.openedAt)}</span>
+                      </button>
+                    </li>
+                  )
+                })}
+              </ul>
+            ) : (
+              <p className="muted switch-empty">還沒有最近開過的 repo</p>
+            )}
+          </section>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** Open another local project on this server: type a path, pick a recent one, or browse inside the browse root. */
+function FolderSwitcher() {
   const { open, setOpen, switchProject, unsavedDrafts } = useProject(
     useShallow((s) => ({ open: s.switcherOpen, setOpen: s.setSwitcherOpen, switchProject: s.switchProject, unsavedDrafts: s.unsavedDrafts })),
   )
@@ -52,8 +131,7 @@ export function ProjectSwitcher() {
   if (!open) return null
 
   const go = async (target: string) => {
-    const unsaved = unsavedDrafts()
-    if (unsaved && !window.confirm(`還有 ${unsaved} 項修改沒有存檔，切換專案會丟掉它們。要繼續嗎？`)) return
+    if (!confirmLeave(unsavedDrafts(), '切換專案')) return
     setBusy(true)
     setError(null)
     const failure = await switchProject(target)
