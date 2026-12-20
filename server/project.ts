@@ -1,18 +1,16 @@
 import { randomUUID } from 'node:crypto'
 import { EventEmitter } from 'node:events'
 import { watch, type FSWatcher } from 'chokidar'
-import { readFile, realpath, stat } from 'node:fs/promises'
+import { realpath, stat } from 'node:fs/promises'
 import path from 'node:path'
 import { CONFIG_FILE, CONFIG_INVALID, loadConfig, type NoditConfig } from '../core/config'
 import { CARD_KINDS } from '../core/domain'
-import { sha1, toClientDoc, type ParsedDoc } from '../core/parse'
-import type { ClientReview, ComponentState, Diagnostic, Envelope, ProjectPayload, ProjectStatus } from '../core/protocol'
+import { toClientDoc, type ParsedDoc } from '../core/parse'
+import type { ClientReview, Diagnostic, Envelope, ProjectPayload, ProjectStatus } from '../core/protocol'
 import { linkReviews } from '../core/review'
 import { SPEC_LINK_CODES } from '../core/spec'
-import { crossValidate, readLayout, scanDocs, scanReviews, TMP_MARK, type LayoutFile } from '../core/scan'
-import { resolveReadable } from '../core/scope'
-import { findBlock } from '../core/init'
-import { SKILL_KINDS, skillPath } from '../core/templates'
+import { crossValidate, fsSource, TMP_MARK, type LayoutFile } from '../core/scan'
+import { AI_PATHS, scanProject } from '../core/snapshot'
 
 export type ChangeEvent = Envelope<{ changed: string[] }>
 
@@ -167,17 +165,18 @@ export class ProjectService extends EventEmitter {
     const exists = keep ? this.configExists : loaded.exists
     const configChanged = JSON.stringify(config) !== JSON.stringify(this.config) || exists !== this.configExists
     const changedExtra: string[] = []
-    const scanned = (await scanDocs(this.root, config)).map((d) => this.retainCard(d))
-    const { docs, diagnostics: cross } = crossValidate(scanned)
-    const linked = linkReviews(await scanReviews(this.root, config), docs)
-    const reviewsChanged = this.setReviews(linked)
+    const configInvalid = diagnostics.some((d) => d.code === CONFIG_INVALID)
+    const scan = await scanProject(fsSource(this.root), config, {
+      exists,
+      configInvalid,
+      mapDoc: (d) => this.retainCard(d),
+      dirExists: async (dir) => !!(await stat(path.join(this.root, ...dir.split('/'))).catch(() => null))?.isDirectory(),
+    })
+    const { docs, crossDiagnostics: cross, layout, layoutDiagnostics: layoutDiag, architectureRevision, status } = scan
+    const reviewsChanged = this.setReviews({ reviews: scan.reviews, diagnostics: scan.reviewDiagnostics })
     if (reviewsChanged) changedExtra.push('reviews')
-    const { layout, diagnostics: layoutDiag } = await readLayout(this.root, config.paths.layout)
-    const architectureRevision = await fileRevision(this.root, config.paths.architecture)
     const architectureChanged = architectureRevision !== this.architectureRevision
     if (architectureChanged) changedExtra.push('architecture')
-    const configInvalid = diagnostics.some((d) => d.code === CONFIG_INVALID)
-    const status = await this.readStatus(config, exists, configInvalid, architectureRevision)
     const statusChanged = JSON.stringify(status) !== JSON.stringify(this.status)
 
     const next = new Map(docs.map((d) => [d.docKey, d]))
@@ -213,24 +212,6 @@ export class ProjectService extends EventEmitter {
     this.reviews = linked.reviews
     this.reviewDiagnostics = linked.diagnostics
     return changed
-  }
-
-  private async readStatus(config: NoditConfig, exists: boolean, invalid: boolean, architectureRevision: string): Promise<ProjectStatus> {
-    const components: Record<string, ComponentState> = { config: invalid ? 'invalid' : exists ? 'ok' : 'missing' }
-    for (const kind of CARD_KINDS) {
-      const dir = await stat(path.join(this.root, ...config.paths[kind].split('/'))).catch(() => null)
-      components[kind] = dir?.isDirectory() ? 'ok' : 'missing'
-    }
-    components.architecture = architectureRevision === 'absent' ? 'missing' : 'ok'
-    // installed = recorded by init and still present on disk; shared files need exactly one complete block,
-    // the same rule init uses to decide conflicts
-    for (const file of AI_PATHS) {
-      const key = file.endsWith('.md') && !file.includes('/') ? `${file}#nodit` : file
-      const text = config.managed[key] ? await resolveReadable(this.root, file).then((abs) => readFile(abs, 'utf8')).catch(() => null) : null
-      const intact = text !== null && (key === file || typeof findBlock(text) === 'object')
-      components[key] = intact ? 'ok' : text === null ? 'missing' : 'invalid'
-    }
-    return { initialized: exists && !invalid, components }
   }
 
   /**
@@ -316,21 +297,11 @@ export class ProjectService extends EventEmitter {
   }
 }
 
-const AI_PATHS = ['AGENTS.md', 'CLAUDE.md', ...SKILL_KINDS.map(skillPath)]
-
 export const CROSS_CODES = ['id-duplicate', 'link-dangling', 'supersede-status', ...SPEC_LINK_CODES]
 
 /** parts of a doc that other documents can change without its own file changing */
 function derivedOf(d: ParsedDoc) {
   return JSON.stringify([d.diagnostics, d.specAdrs])
-}
-
-async function fileRevision(root: string, rel: string) {
-  try {
-    return sha1(await readFile(await resolveReadable(root, rel)))
-  } catch {
-    return 'absent'
-  }
 }
 
 function stripCross(d: ParsedDoc): ParsedDoc {

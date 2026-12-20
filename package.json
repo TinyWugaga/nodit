@@ -36,6 +36,8 @@
     "test": "vitest run",
     "preview": "vite preview",
     "sync:example": "tsx scripts/sync-example.ts",
+    "build:online": "tsc --noEmit && vite build --mode online --outDir dist-online",
+    "dev:online": "vite --mode online --port 5175",
     "build:server": "esbuild server/cli.ts --bundle --platform=node --format=esm --target=node22 --packages=external --outfile=dist-server/cli.mjs",
     "prepack": "npm run build"
   },

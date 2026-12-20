@@ -12,7 +12,9 @@ import { inferLinkKind, LINK_SCHEMA, shouldReverse, type CardKind, type LinkKind
 import type { ClientDoc, ClientReview, Diagnostic, Envelope, MutationResult, ProjectPayload } from '../core/protocol'
 import type { LinkChange, Meta } from './data/client'
 import { DraftManager, type DraftView } from './data/drafts'
-import { HttpProjectClient, SECTION_PREFIX } from './data/httpClient'
+import { createClient } from './data/createClient'
+import { READ_ONLY_MESSAGE } from './data/githubClient'
+import { SECTION_PREFIX } from './data/httpClient'
 import { ProjectSync } from './data/sync'
 import { assertNever, KIND_META, LINK_META } from './presentation'
 import { arrangeLanes, isContextual, laneOf, slotInLane } from './specLanes'
@@ -32,6 +34,8 @@ type State = {
   setTool: (tool: 'select' | 'hand') => void
   setQuery: (query: string) => void
 
+  /** online GitHub view: writes are refused and the UI hides write affordances */
+  readOnly: boolean
   connection: Connection
   loadError?: string
   compromised?: string
@@ -115,7 +119,7 @@ type State = {
   clearPendingFocus: () => void
 }
 
-const client = new HttpProjectClient()
+const client = createClient()
 
 const COLUMN_X: Record<CardKind, number> = { adr: 0, milestone: 460, task: 920, spec: 1380 }
 
@@ -411,6 +415,7 @@ export const useProject = create<State>()(
         setTool: (tool) => set({ tool }),
         setQuery: (query) => set({ query }),
 
+        readOnly: client.readOnly,
         connection: 'connecting',
         meta: null,
         projectName: '',
@@ -438,6 +443,7 @@ export const useProject = create<State>()(
         },
         onEdgesChange: (changes) => set({ edges: applyEdgeChanges(changes.filter((c) => c.type === 'select'), get().edges) }),
         onConnect: (c) => {
+          if (client.readOnly) return
           let src = get().nodes.find((n) => n.id === c.source)
           let tgt = get().nodes.find((n) => n.id === c.target)
           if (!src || !tgt || src.id === tgt.id) return
@@ -545,6 +551,10 @@ export const useProject = create<State>()(
         },
 
         createCard: async (kind, position, linkFrom) => {
+          if (client.readOnly) {
+            toast(READ_ONLY_MESSAGE)
+            return null
+          }
           const from = linkFrom ? docByKey(linkFrom) : undefined
           const links: LinkChange[] = []
           let backLink: { rel: LinkKind } | null = null
@@ -619,7 +629,7 @@ export const useProject = create<State>()(
         },
 
         deleteRequest: null,
-        requestDelete: (deleteRequest) => set({ deleteRequest }),
+        requestDelete: (deleteRequest) => set({ deleteRequest: client.readOnly ? null : deleteRequest }),
 
         openReview: null,
         setOpenReview: (openReview) => set({ openReview }),
@@ -654,12 +664,13 @@ export const useProject = create<State>()(
 
         initOpen: false,
         setInitOpen: (initOpen) => {
+          if (client.readOnly && initOpen) return
           set({ initOpen })
           if (!initOpen) void sync.fetch()
         },
 
         switcherOpen: false,
-        setSwitcherOpen: (switcherOpen) => set({ switcherOpen }),
+        setSwitcherOpen: (switcherOpen) => set({ switcherOpen: switcherOpen && !client.readOnly }),
         helpOpen: false,
         setHelpOpen: (helpOpen) => set({ helpOpen }),
         canvasEpoch: 0,

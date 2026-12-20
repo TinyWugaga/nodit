@@ -20,8 +20,8 @@ export function Toast() {
 
 /** Full-file editor for repairs (broken YAML, duplicate ids, legacy conversion). Never saves invalid content. */
 export function RawEditor() {
-  const { rawDocKey, closeRaw, saveRaw, docs } = useProject(
-    useShallow((s) => ({ rawDocKey: s.rawDocKey, closeRaw: s.closeRaw, saveRaw: s.saveRaw, docs: s.docs })),
+  const { rawDocKey, closeRaw, saveRaw, docs, readOnly } = useProject(
+    useShallow((s) => ({ rawDocKey: s.rawDocKey, closeRaw: s.closeRaw, saveRaw: s.saveRaw, docs: s.docs, readOnly: s.readOnly })),
   )
   const doc = docs.find((d) => d.docKey === rawDocKey)
   const [base, setBase] = useState<string | null>(null)
@@ -111,7 +111,7 @@ export function RawEditor() {
             ))}
           </pre>
         ) : (
-          <textarea className="raw-editor mono" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="raw-editor mono" spellCheck={false} readOnly={readOnly} value={text} onChange={(e) => setText(e.target.value)} />
         )}
         {problems.length > 0 && (
           <ul className="raw-problems">
@@ -126,7 +126,7 @@ export function RawEditor() {
         <footer className="modal__foot">
           <span className="mono muted">
             {preview === null
-              ? (message ?? (text === original ? '未修改' : '尚未儲存'))
+              ? (message ?? (readOnly ? '唯讀' : text === original ? '未修改' : '尚未儲存'))
               : preview.complete
                 ? '確認 legacy 轉換的變更後再寫入'
                 : '檔案太大，無法產生完整 diff；請縮小改動範圍後再轉換'}
@@ -143,6 +143,7 @@ export function RawEditor() {
           <button
             type="button"
             className="btn btn--primary"
+            hidden={readOnly}
             disabled={saving || text === original || !base || (preview !== null && !preview.complete)}
             onClick={() => void save()}
           >

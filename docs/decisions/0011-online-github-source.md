@@ -68,12 +68,40 @@
 | 1 | 讀取來源抽象化；`parse.ts`、`scan.ts` 去掉對 `node:crypto`、`Buffer` 的直接依賴；唯讀線上版 | 公開 repo 可在線上看到與本地相同的 graph |
 | 2 | 草稿、重放、提交成 PR；`nodit validate` 與 CI 範本 | 一次提交產生一個 commit 與一個 PR，CI 擋得下 ID 重複 |
 
+### 第一階段的實作（2026-12-20）
+
+- 入口：`?repo=owner/name&ref=<branch>`，`ref` 省略時讀預設 branch。線上版以 `npm run build:online` 建置到 `dist-online/`，`.github/workflows/pages.yml` 手動觸發部署到 GitHub Pages。沒有 `?repo=` 時顯示選 repo 的頁面。
+- 靜態主機送不了 header，CSP 以 `<meta>` 寫進頁面：`connect-src` 只多開 `api.github.com` 與 `raw.githubusercontent.com`，`img-src` 仍是 `'self'`，維持 0010 的「markdown 不能讓瀏覽器連到其他主機」。
+- 本地 server 與線上版共用 `core/snapshot.ts` 的 `scanProject` 產生 snapshot，差異只在讀檔來源與資料夾是否存在的判斷（git tree 沒有空資料夾）。
+- 唯讀：所有文件與 review 標成不可寫，寫入方法一律回 `auth`，UI 隱藏新增、刪除、init、切換專案與匯入。拖曳後的座標只存在該瀏覽器的 localStorage，疊在 repo 的 layout 檔上。
+- 驗證：以 `TinyWugaga/nodit` 的 main（`52ab29a`）比對，線上與本地的 snapshot 只差在 `projectId`：該 repo 的 config 沒寫 `projectId`，本地版的預設值取自專案路徑，線上版取自 `owner/repo`。一次載入用了 2 次 API 與 19 次 raw 請求。
+
 ## 後果
 
 - 本地版與線上版的寫入規則只有一份；差異只在 IO 與並行控制（本地是 lock 加 revision，線上是重放加 PR）。
 - 線上版的修改要等 PR 合併後才對其他人生效，跟本地版「存檔即生效」的手感不同，UI 必須講清楚。
 - 草稿保存在單一瀏覽器，換裝置就看不到。
-- GitHub API 有 rate limit。未登入的額度較低，第一階段要實測公開 repo 不帶 token 時能撐多大的專案；具體額度實作前依 GitHub 官方文件查證，這裡不寫數字。
+- GitHub API 有 rate limit，未帶 token 時每小時只有 60 次，額度與因應方式見下節。
+
+## Rate limit（查閱日期：2026-12-19）
+
+來源：GitHub 官方文件 [Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)、[Git trees](https://docs.github.com/en/rest/git/trees)、[Git blobs](https://docs.github.com/en/rest/git/blobs)；另於同日以 curl 實測回應標頭。
+
+| 項目 | 官方數字 | 對線上版的影響 |
+| --- | --- | --- |
+| 未帶 token 的 primary limit | 每小時 60 次，以來源 IP 計 | 只夠 HEAD 與 tree；檔案內容不能走 API |
+| PAT 的 primary limit | 每小時 5,000 次 | 帶 token 時內容改走 Git Blobs API |
+| secondary limit | 同時最多 100 個請求；REST 每分鐘 900 點，多數 GET 1 點 | 預抓內容限制並行數（預設 8） |
+| recursive tree 上限 | 100,000 筆、7 MB，超過時 `truncated: true` | 遇到 truncated 直接報錯，不顯示不完整的 graph |
+| Get a blob | 最大 100 MB；`application/vnd.github.raw+json` 回傳原始內容 | 實測可用，回應帶 CORS `*` |
+
+做法：
+
+- 一次載入 = 1 次 `commits/{ref}`（解析 HEAD sha）+ 1 次 `git/trees/{sha}?recursive=1`。未帶 token 時檔案內容從 `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` 抓。
+- `raw.githubusercontent.com` 實測回應帶 `access-control-allow-origin: *`、沒有 `x-ratelimit-*` 標頭，官方 rate limit 文件也沒提到它。它的額度沒有官方數字，視為未知風險。
+- 內容一律以 blob sha 為 cache key，抓到後驗證 git blob hash，上游變更時只重抓 sha 變了的檔案。
+- 輪詢 HEAD 每次耗 1 次 API。未帶 token 時 60 次/小時要分給載入與輪詢，輪詢間隔不得短於 1 分鐘，第三階段實作時以剩餘額度（`x-ratelimit-remaining`）動態拉長。
+- 官方文件沒有說明 conditional request（304）是否計入額度，這裡不依賴它省額度。
 
 ## 已知限制
 

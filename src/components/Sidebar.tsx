@@ -22,8 +22,9 @@ export function Logo() {
 }
 
 export function Sidebar() {
-  const { nodes, docs, projectDiagnostics, connection, compromised, loadError, query, theme, setTheme, collapsed, toggleSidebar, openRaw, setInitOpen, view, focusCard } = useProject(
+  const { readOnly, nodes, docs, projectDiagnostics, connection, compromised, loadError, query, theme, setTheme, collapsed, toggleSidebar, openRaw, setInitOpen, view, focusCard } = useProject(
     useShallow((s) => ({
+      readOnly: s.readOnly,
       nodes: s.nodes,
       docs: s.docs,
       projectDiagnostics: s.projectDiagnostics,
@@ -141,10 +142,10 @@ export function Sidebar() {
       <footer className="sidebar__foot">
         <span className="live mono" data-state={compromised || loadError ? 'error' : connection} title={compromised ?? loadError ?? (collapsed ? connection : undefined)}>
           <i />
-          <span className="live__text">{compromised ? 'writer lost' : loadError ? 'load error' : connection === 'open' ? 'live · 127.0.0.1' : connection}</span>
+          <span className="live__text">{compromised ? 'writer lost' : loadError ? 'load error' : connection === 'open' ? (readOnly ? 'github · read-only' : 'live · 127.0.0.1') : connection}</span>
         </span>
         <span className="sidebar__actions">
-        <button type="button" className="icon-btn" title="Init / 更新 AI 指令檔" onClick={() => setInitOpen(true)}>
+        <button type="button" className="icon-btn" title="Init / 更新 AI 指令檔" hidden={readOnly} onClick={() => setInitOpen(true)}>
           <Rocket size={16} />
         </button>
         <button

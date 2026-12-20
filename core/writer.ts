@@ -1,7 +1,7 @@
 import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import { CARD_KINDS, type CardKind } from './domain'
 import {
   applyDocPatch,

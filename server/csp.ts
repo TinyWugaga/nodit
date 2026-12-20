@@ -31,3 +31,15 @@ export const CSP = serialize(APP_DIRECTIVES)
 
 /** Vite dev needs inline scripts and a websocket for HMR, so dev only enforces the resource directives. */
 export const DEV_CSP = serialize(RESOURCE_DIRECTIVES)
+
+/**
+ * The static online viewer (decision 0011) reads GitHub from the browser. Sent as a <meta> tag,
+ * which cannot carry frame-ancestors; markdown still cannot reach any host (img-src stays 'self').
+ */
+export const ONLINE_CSP = serialize(
+  Object.fromEntries(
+    Object.entries({ ...APP_DIRECTIVES, 'connect-src': ["'self'", 'https://api.github.com', 'https://raw.githubusercontent.com'] }).filter(
+      ([k]) => k !== 'frame-ancestors',
+    ),
+  ),
+)

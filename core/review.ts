@@ -1,5 +1,6 @@
 import { isMap, isScalar, parseDocument } from 'yaml'
 import { kindOfId, REVIEW_STATUSES, REVIEW_VERDICTS, type ReviewRecord } from './domain'
+import { fromUtf8 } from './bytes'
 import { splitDoc } from './frontmatter'
 import { docKeyOf, revisionOf, type ParsedDoc } from './parse'
 import type { ClientReview, Diagnostic } from './protocol'
@@ -14,8 +15,8 @@ export const LINK_CODES = ['review-target-dangling']
  * Parse a review file. Diagnostics carry the path but no docKey: review files are not cards, so
  * the card-oriented UI (raw editor, focus) must not try to open them.
  */
-export function parseReview(relPath: string, buf: Buffer): ClientReview {
-  const raw = buf.toString('utf8')
+export function parseReview(relPath: string, buf: Uint8Array): ClientReview {
+  const raw = fromUtf8(buf)
   const diagnostics: Diagnostic[] = []
   const diag = (level: Diagnostic['level'], code: string, message: string) => diagnostics.push({ level, code, message, path: relPath })
   const split = splitDoc(raw)

@@ -1,5 +1,9 @@
 /* ---------- tokens ---------- */
 
+[hidden] {
+  display: none !important;
+}
+
 :root {
   --sage: #d8e2dc;
   --peach: #ffe5d9;
@@ -3841,4 +3845,44 @@ button.tree__toggle {
   padding: var(--sp-sm) 10px;
   color: var(--ink-3);
   font-size: 13px;
+}
+
+/* ---------- online: repo picker and token form ---------- */
+
+.repo-picker {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: var(--sp-xl);
+}
+.repo-picker__card {
+  display: grid;
+  gap: var(--sp-md);
+  width: min(440px, 100%);
+  padding: var(--sp-xl);
+  background: var(--high);
+  box-shadow: var(--shadow-xl);
+  border-radius: var(--r-lg);
+}
+.repo-picker__card h1 {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 20px;
+}
+.repo-picker__card p {
+  margin: 0;
+}
+.repo-picker__error {
+  color: var(--danger, #e5484d);
+}
+.token-form {
+  display: flex;
+  gap: var(--sp-sm);
+}
+.token-form .input {
+  width: 220px;
+}
+.banner:has(.token-form) {
+  flex-wrap: wrap;
+  width: min(560px, 90vw);
 }

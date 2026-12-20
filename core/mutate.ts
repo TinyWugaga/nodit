@@ -1,4 +1,3 @@
-import path from 'node:path'
 import {
   CARD_KINDS,
   FIELD_SCHEMA,
@@ -15,6 +14,7 @@ import {
   type CardKind,
   type LinkKind,
 } from './domain'
+import { joinPosix, utf8 } from './bytes'
 import { EditError, renderDoc, setFields } from './edit'
 import { splitDoc } from './frontmatter'
 import { parseDoc, type ParsedDoc } from './parse'
@@ -89,7 +89,7 @@ export function slugify(title: string) {
 
 /** Parse the text a mutation produced; any error-level diagnostic refuses the write. */
 export function parseResult(relPath: string, kind: CardKind, text: string): ParsedDoc {
-  const parsed = parseDoc(relPath, Buffer.from(text, 'utf8'), kind)
+  const parsed = parseDoc(relPath, utf8(text), kind)
   const errors = errorsOf(parsed.diagnostics)
   if (errors.length) throw new ValidationError(errors)
   return parsed
@@ -142,7 +142,7 @@ export function applyReviewStatus(current: ClientReview, raw: string, status: st
     throw err
   }
   if (next === raw) return null
-  const review = parseReview(current.path, Buffer.from(next, 'utf8'))
+  const review = parseReview(current.path, utf8(next))
   const errors = errorsOf(review.diagnostics)
   if (errors.length) throw new ValidationError(errors)
   return { text: next, review }
@@ -153,7 +153,7 @@ export function applyReviewStatus(current: ClientReview, raw: string, status: st
  * so the caller looks up `parsed.card.id` and adds `duplicateId` to `errors` before throwing.
  */
 export function checkRawText(doc: Pick<ParsedDoc, 'path' | 'kind' | 'docKey'>, text: string): { parsed: ParsedDoc; errors: Diagnostic[] } {
-  const parsed = parseDoc(doc.path, Buffer.from(text, 'utf8'), doc.kind)
+  const parsed = parseDoc(doc.path, utf8(text), doc.kind)
   const errors = errorsOf(parsed.diagnostics)
   if (parsed.legacy) errors.push(invalid(doc, 'frontmatter-required', '存檔內容必須包含 frontmatter'))
   return { parsed, errors }
@@ -230,7 +230,7 @@ export function newCardPath(input: NewCard, usedIds: Iterable<string>, dir: stri
     if (ID_RULES[input.type].pattern.test(id)) max = Math.max(max, idNumber(id) ?? 0)
   }
   const id = formatId(input.type, max + 1)
-  return { id, rel: path.posix.join(dir, `${id}-${slugify(input.title)}.md`) }
+  return { id, rel: joinPosix(dir, `${id}-${slugify(input.title)}.md`) }
 }
 
 /** Renders and validates a new card; call `validateNewCard` first. */

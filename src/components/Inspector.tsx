@@ -56,7 +56,9 @@ function Select<T extends string>({
 }
 
 function SectionText({ d, name, label, value, placeholder }: { d: CardData; name: string; label: string; value: string; placeholder: string }) {
-  const { docs, focusCard, openRaw } = useProject(useShallow((s) => ({ docs: s.docs, focusCard: s.focusCard, openRaw: s.openRaw })))
+  const { docs, focusCard, openRaw, readOnly } = useProject(
+    useShallow((s) => ({ docs: s.docs, focusCard: s.focusCard, openRaw: s.openRaw, readOnly: s.readOnly })),
+  )
   const known = useMemo(() => new Set(docs.flatMap((x) => (x.card ? [x.card.id] : []))), [docs])
   const html = useMemo(() => (value.trim() ? renderMarkdown(value, known, DOMPurify).html : ''), [value, known])
   const state = d.sectionStates[name] ?? 'missing'
@@ -76,7 +78,7 @@ function SectionText({ d, name, label, value, placeholder }: { d: CardData; name
     <Section
       label={label}
       aside={
-        locked ? (
+        locked && !readOnly ? (
           <button type="button" className="text-btn mono" onClick={() => openRaw(d.docKey)}>
             edit raw
           </button>
@@ -88,9 +90,9 @@ function SectionText({ d, name, label, value, placeholder }: { d: CardData; name
       ) : (
         <p className="md-preview md-preview--empty">
           {state === 'duplicate'
-            ? `## ${name} 出現多次，請用 edit raw 修正`
+            ? `## ${name} 出現多次${readOnly ? '' : '，請用 edit raw 修正'}`
             : state === 'missing'
-              ? `找不到 ## ${name}，請用 edit raw 新增`
+              ? `找不到 ## ${name}${readOnly ? '' : '，請用 edit raw 新增'}`
               : placeholder}
         </p>
       )}
@@ -517,8 +519,8 @@ function PlateStatus({ kind, status }: { kind: CardKind; status: string }) {
 }
 
 function NodeInspector({ node, onClose }: { node: CardNode; onClose: () => void }) {
-  const { editField, openRaw, requestDelete } = useProject(
-    useShallow((s) => ({ editField: s.editField, openRaw: s.openRaw, requestDelete: s.requestDelete })),
+  const { editField, openRaw, requestDelete, readOnly } = useProject(
+    useShallow((s) => ({ editField: s.editField, openRaw: s.openRaw, requestDelete: s.requestDelete, readOnly: s.readOnly })),
   )
   const focus = useFocusNode()
   const d = node.data
@@ -558,15 +560,16 @@ function NodeInspector({ node, onClose }: { node: CardNode; onClose: () => void 
 
       <div className="ins-body">
         {d.draft && <DraftBanner docKey={d.docKey} draft={d.draft} />}
-        {!d.writable && (
+        {/* online every doc is locked; only a legacy or broken one has something to say */}
+        {!d.writable && (!readOnly || d.legacy || errors.length > 0) && (
           <div className="ins-alert">
             <p>
               <AlertTriangle size={14} />
               {d.legacy
-                ? `舊格式文件，以唯讀顯示；${d.inferred.join('、')} 為推測值。用 raw 編輯補上 frontmatter 即可轉換。`
-                : `這份文件有錯誤，暫停透過欄位寫入：${errors.map((x) => x.message).join('；')}`}
+                ? `舊格式文件，以唯讀顯示；${d.inferred.join('、')} 為推測值。${readOnly ? '' : '用 raw 編輯補上 frontmatter 即可轉換。'}`
+                : `這份文件有錯誤${readOnly ? '' : '，暫停透過欄位寫入'}：${errors.map((x) => x.message).join('；')}`}
             </p>
-            <div className="ins-alert__actions">
+            <div className="ins-alert__actions" hidden={readOnly}>
               <button type="button" className="btn btn--primary" onClick={() => openRaw(d.docKey)}>
                 <FileCode2 size={14} />
                 {d.legacy ? '轉換（raw 編輯）' : '用 raw 編輯修正'}
@@ -600,7 +603,7 @@ function NodeInspector({ node, onClose }: { node: CardNode; onClose: () => void 
             <Crosshair size={15} />
             Center on canvas
           </button>
-          <button type="button" className="btn btn--danger" onClick={() => requestDelete(d.docKey)}>
+          <button type="button" className="btn btn--danger" hidden={readOnly} onClick={() => requestDelete(d.docKey)}>
             <Trash2 size={15} />
             Delete
           </button>
@@ -608,7 +611,7 @@ function NodeInspector({ node, onClose }: { node: CardNode; onClose: () => void 
         <div className="ins-foot__meta">
           <button type="button" className="text-btn mono" onClick={() => openRaw(d.docKey)}>
             <FileCode2 size={13} />
-            edit raw
+            {readOnly ? 'view raw' : 'edit raw'}
           </button>
           <span className="ins-path mono" title={d.path}>
             {d.path}

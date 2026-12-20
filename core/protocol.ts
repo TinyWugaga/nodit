@@ -1,4 +1,4 @@
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import type { CardKind, CardRecord, ReviewRecord, ReviewTargetState, SpecAdrState } from './domain'
 
 export type Diagnostic = {

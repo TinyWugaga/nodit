@@ -1,5 +1,4 @@
-import { createHash } from 'node:crypto'
-import path from 'node:path'
+import { basename, fromUtf8, sha1Hex, utf8 } from './bytes'
 import { isMap, isScalar, parseDocument } from 'yaml'
 import {
   formatId,
@@ -27,30 +26,30 @@ import { findHeadings, readSections, type SectionState } from './sections'
  */
 export type ParsedDoc = ClientDoc & { sectionStates: Record<string, SectionState>; blob?: string; bodyBlob?: string }
 
-export function sha1(data: string | Buffer) {
-  return createHash('sha1').update(data).digest('hex')
+export function sha1(data: string | Uint8Array) {
+  return sha1Hex(data)
 }
 
 /** SHA-1 git blob hash (`git hash-object` in a SHA-1 repository), independent of any repository setting. */
-export function gitBlobHash(buf: Buffer) {
-  return createHash('sha1').update(`blob ${buf.length}\0`).update(buf).digest('hex')
+export function gitBlobHash(buf: Uint8Array) {
+  return sha1Hex(`blob ${buf.length}\0`, buf)
 }
 
 /**
  * Git blob hash of the raw bytes after the frontmatter's closing fence, or of the whole file when it
  * has no (terminated) frontmatter. Frontmatter edits such as status, date or relates do not change it.
  */
-export function bodyBlobHash(buf: Buffer) {
-  const split = splitDoc(buf.toString('utf8'))
+export function bodyBlobHash(buf: Uint8Array) {
+  const split = splitDoc(fromUtf8(buf))
   if (!split.fm) return gitBlobHash(buf)
-  return gitBlobHash(buf.subarray(Buffer.byteLength(split.raw.slice(0, split.bodyStart), 'utf8')))
+  return gitBlobHash(buf.subarray(utf8(split.raw.slice(0, split.bodyStart)).length))
 }
 
 export function docKeyOf(relPath: string) {
   return sha1('doc:' + relPath).slice(0, 12)
 }
 
-export function revisionOf(buf: Buffer) {
+export function revisionOf(buf: Uint8Array) {
   return sha1(buf)
 }
 
@@ -71,7 +70,7 @@ function strList(v: unknown): string[] | null {
 }
 
 function inferIdFromFilename(file: string, kind: CardKind): string | undefined {
-  const base = path.posix.basename(file)
+  const base = basename(file)
   const explicit = FILE_ID.exec(base)
   if (explicit) {
     const k = kindOfId(`${explicit[1].toUpperCase()}-${explicit[2].padStart(ID_RULES[kind].pad, '0')}`)
@@ -81,8 +80,8 @@ function inferIdFromFilename(file: string, kind: CardKind): string | undefined {
   return numeric ? formatId(kind, Number(numeric[1])) : undefined
 }
 
-export function parseDoc(relPath: string, buf: Buffer, kind: CardKind): ParsedDoc {
-  const raw = buf.toString('utf8')
+export function parseDoc(relPath: string, buf: Uint8Array, kind: CardKind): ParsedDoc {
+  const raw = fromUtf8(buf)
   const docKey = docKeyOf(relPath)
   const diagnostics: Diagnostic[] = []
   const diag = (level: Diagnostic['level'], code: string, message: string) =>
@@ -110,7 +109,7 @@ export function parseDoc(relPath: string, buf: Buffer, kind: CardKind): ParsedDo
   if (!split.fm) {
     const id = inferIdFromFilename(relPath, kind)
     const h1 = findHeadings(raw.slice(split.bodyStart), split.bodyStart).find((h) => h.level === 1)
-    const title = h1?.name.replace(TITLE_ID, '') || path.posix.basename(relPath, '.md')
+    const title = h1?.name.replace(TITLE_ID, '') || basename(relPath, '.md')
     diag('warning', 'legacy', '沒有 frontmatter：以唯讀顯示，欄位為推測值')
     const card: CardRecord | undefined = id
       ? { id, type: kind, title, status: STATUSES[kind][0], links: { implements: [], depends: [], supersedes: [], relates: [] } }
@@ -136,7 +135,7 @@ export function parseDoc(relPath: string, buf: Buffer, kind: CardKind): ParsedDo
   const id = data.id
   if (typeof id !== 'string' || !id) diag('error', 'id-missing', '缺少 id')
   else if (!ID_RULES[kind].pattern.test(id)) diag('error', 'id-invalid', `id「${id}」不符合 ${ID_RULES[kind].prefix}${'#'.repeat(ID_RULES[kind].pad)} 格式`)
-  else if (!path.posix.basename(relPath).startsWith(id)) diag('warning', 'filename-mismatch', `檔名應以 ${id} 開頭`)
+  else if (!basename(relPath).startsWith(id)) diag('warning', 'filename-mismatch', `檔名應以 ${id} 開頭`)
 
   if (typeof data.title !== 'string' || !data.title.trim()) diag('error', 'title-missing', '缺少 title')
   if (!isStatus(kind, data.status)) diag('error', 'status-invalid', `status 必須是 ${STATUSES[kind].join(' / ')}`)

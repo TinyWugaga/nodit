@@ -22,6 +22,7 @@ type Raw = { status: number; body: any; error?: string }
 export const SECTION_PREFIX = 'section:'
 
 export class HttpProjectClient implements ProjectClient {
+  readonly readOnly = false
   connGen = 0
   sessionId: string | null = null
   private token = document.querySelector<HTMLMetaElement>('meta[name="nodit-token"]')?.content ?? ''

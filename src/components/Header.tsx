@@ -20,8 +20,9 @@ function readLegacy() {
 }
 
 export function Header() {
-  const { projectName, query, setQuery, view, setView, importLegacy, setSwitcherOpen, setHelpOpen } = useProject(
+  const { projectName, readOnly, query, setQuery, view, setView, importLegacy, setSwitcherOpen, setHelpOpen } = useProject(
     useShallow((s) => ({
+      readOnly: s.readOnly,
       projectName: s.projectName,
       query: s.query,
       setQuery: s.setQuery,
@@ -70,10 +71,16 @@ export function Header() {
       <div className="crumbs mono">
         <span>Workspace</span>
         <span className="crumbs__sep">/</span>
-        <button type="button" className="crumbs__project crumbs__switch" title="切換到另一個本地專案" onClick={() => setSwitcherOpen(true)}>
-          {projectName || '…'}
-          <ChevronDown size={13} />
-        </button>
+        {readOnly ? (
+          <span className="crumbs__project" title="GitHub repo（唯讀）">
+            {projectName || '…'}
+          </span>
+        ) : (
+          <button type="button" className="crumbs__project crumbs__switch" title="切換到另一個本地專案" onClick={() => setSwitcherOpen(true)}>
+            {projectName || '…'}
+            <ChevronDown size={13} />
+          </button>
+        )}
         <span className="crumbs__sep">/</span>
         <span className="view-tabs" role="tablist">
           <button type="button" role="tab" aria-selected={view === 'graph'} className={view === 'graph' ? 'is-active' : ''} onClick={() => setView('graph')}>
@@ -125,6 +132,7 @@ export function Header() {
           <button
             type="button"
             className="icon-btn"
+            hidden={readOnly}
             title="匯入舊版 localStorage 匯出的 JSON（只能匯入沒有卡片的專案；中斷後選同一個檔案即可續跑）"
             disabled={importing}
             onClick={() => fileRef.current?.click()}
