@@ -38,9 +38,9 @@ describe('fromUtf8', () => {
 })
 
 describe('browser-safe core', () => {
-  it('bundles collect and mutate for the browser without Node built-ins', async () => {
+  it('bundles collect, mutate, github and projectConfig for the browser without Node built-ins', async () => {
     const result = await build({
-      entryPoints: [join(ROOT, 'core/collect.ts'), join(ROOT, 'core/mutate.ts')],
+      entryPoints: ['collect', 'mutate', 'github', 'projectConfig'].map((m) => join(ROOT, `core/${m}.ts`)),
       bundle: true,
       platform: 'browser',
       format: 'esm',

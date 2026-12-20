@@ -1,4 +1,4 @@
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import { REVIEW_STATUSES, REVIEW_VERDICTS, STATUSES } from './domain'
 
 export const TEMPLATE_VERSION = 7

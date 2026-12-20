@@ -1,5 +1,5 @@
 import { fromUtf8, joinPosix } from './bytes'
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import { CARD_KINDS, LINK_FIELD, SUPERSEDED_STATUS, type CardKind } from './domain'
 import { docKeyOf, parseDoc, sha1, type ParsedDoc } from './parse'
 import type { ClientReview, Diagnostic } from './protocol'

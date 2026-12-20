@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { CONFIG_FILE, DEFAULT_PATHS, type NoditConfig } from './config'
+import { CONFIG_FILE, DEFAULT_PATHS, type NoditConfig } from './projectConfig'
 import { CARD_KINDS, SCHEMA_VERSION } from './domain'
 import { lineDiff } from './diff'
 import { sha1 } from './parse'

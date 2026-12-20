@@ -1,7 +1,7 @@
 import { readdir, readFile } from 'node:fs/promises'
 import path from 'node:path'
 import { collectDocs, collectReviews, readDocFrom, readLayoutFrom, UnreadableError, type DocSource } from './collect'
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import type { CardKind } from './domain'
 import type { ParsedDoc } from './parse'
 import type { ClientReview } from './protocol'

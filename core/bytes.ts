@@ -89,3 +89,22 @@ export function basename(p: string, ext?: string): string {
   const base = p.replace(/\/+$/, '').split('/').pop() ?? ''
   return ext && base.endsWith(ext) && base !== ext ? base.slice(0, -ext.length) : base
 }
+
+/** `path.posix.normalize` without Node. */
+export function normalizePosix(p: string): string {
+  if (!p) return '.'
+  const absolute = p.startsWith('/')
+  const trailing = p.endsWith('/')
+  const out: string[] = []
+  for (const seg of p.split('/')) {
+    if (!seg || seg === '.') continue
+    if (seg === '..') {
+      if (out.length && out[out.length - 1] !== '..') out.pop()
+      else if (!absolute) out.push('..')
+    } else out.push(seg)
+  }
+  let joined = out.join('/')
+  if (!joined && !absolute) joined = '.'
+  if (joined && trailing) joined += '/'
+  return absolute ? `/${joined}` : joined
+}

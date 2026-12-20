@@ -73,7 +73,27 @@
 - 本地版與線上版的寫入規則只有一份；差異只在 IO 與並行控制（本地是 lock 加 revision，線上是重放加 PR）。
 - 線上版的修改要等 PR 合併後才對其他人生效，跟本地版「存檔即生效」的手感不同，UI 必須講清楚。
 - 草稿保存在單一瀏覽器，換裝置就看不到。
-- GitHub API 有 rate limit。未登入的額度較低，第一階段要實測公開 repo 不帶 token 時能撐多大的專案；具體額度實作前依 GitHub 官方文件查證，這裡不寫數字。
+- GitHub API 有 rate limit，未帶 token 時每小時只有 60 次，額度與因應方式見下節。
+
+## Rate limit（查閱日期：2026-12-19）
+
+來源：GitHub 官方文件 [Rate limits for the REST API](https://docs.github.com/en/rest/using-the-rest-api/rate-limits-for-the-rest-api)、[Git trees](https://docs.github.com/en/rest/git/trees)、[Git blobs](https://docs.github.com/en/rest/git/blobs)；另於同日以 curl 實測回應標頭。
+
+| 項目 | 官方數字 | 對線上版的影響 |
+| --- | --- | --- |
+| 未帶 token 的 primary limit | 每小時 60 次，以來源 IP 計 | 只夠 HEAD 與 tree；檔案內容不能走 API |
+| PAT 的 primary limit | 每小時 5,000 次 | 帶 token 時內容改走 Git Blobs API |
+| secondary limit | 同時最多 100 個請求；REST 每分鐘 900 點，多數 GET 1 點 | 預抓內容限制並行數（預設 8） |
+| recursive tree 上限 | 100,000 筆、7 MB，超過時 `truncated: true` | 遇到 truncated 直接報錯，不顯示不完整的 graph |
+| Get a blob | 最大 100 MB；`application/vnd.github.raw+json` 回傳原始內容 | 實測可用，回應帶 CORS `*` |
+
+做法：
+
+- 一次載入 = 1 次 `commits/{ref}`（解析 HEAD sha）+ 1 次 `git/trees/{sha}?recursive=1`。未帶 token 時檔案內容從 `raw.githubusercontent.com/{owner}/{repo}/{commit}/{path}` 抓。
+- `raw.githubusercontent.com` 實測回應帶 `access-control-allow-origin: *`、沒有 `x-ratelimit-*` 標頭，官方 rate limit 文件也沒提到它。它的額度沒有官方數字，視為未知風險。
+- 內容一律以 blob sha 為 cache key，抓到後驗證 git blob hash，上游變更時只重抓 sha 變了的檔案。
+- 輪詢 HEAD 每次耗 1 次 API。未帶 token 時 60 次/小時要分給載入與輪詢，輪詢間隔不得短於 1 分鐘，第三階段實作時以剩餘額度（`x-ratelimit-remaining`）動態拉長。
+- 官方文件沒有說明 conditional request（304）是否計入額度，這裡不依賴它省額度。
 
 ## 已知限制
 

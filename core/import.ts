@@ -15,7 +15,7 @@ import {
   type CardKind,
   type LinkKind,
 } from './domain'
-import type { NoditConfig } from './config'
+import type { NoditConfig } from './projectConfig'
 import { renderDoc } from './edit'
 import { lockPaths } from './owner'
 import { parseDoc, sha1 } from './parse'
