@@ -3864,6 +3864,11 @@ button.tree__toggle {
   box-shadow: var(--shadow-xl);
   border-radius: var(--r-lg);
 }
+.repo-form {
+  display: grid;
+  gap: var(--sp-md);
+  align-content: start;
+}
 .repo-picker__card h1 {
   margin: 0;
   font-family: var(--font-head);
