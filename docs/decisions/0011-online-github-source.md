@@ -1,6 +1,6 @@
 # 0011 — 線上版：以 GitHub repo 作為資料來源
 
-- 狀態：Accepted（2026-12-21，唯讀線上版隨 #25–#27 上線；「提交修改」開 PR 的寫入流程尚未實作）
+- 狀態：Accepted（2026-12-21；唯讀線上版的程式碼與 `vercel.json` 隨 #25–#27 合併，但 Vercel 專案尚未建立，還沒有部署；「提交修改」開 PR 的寫入流程尚未實作）
 - 日期：2026-12-19
 - 延伸：0003 的資料來源與寫入協定（本地版不變）
 
@@ -74,6 +74,8 @@
 - CSP 的 `connect-src` 只多開 `api.github.com` 與 `raw.githubusercontent.com`，`img-src` 仍是 `'self'`，維持 0010 的「markdown 不能讓瀏覽器連到其他主機」。
 
 ### 發布到 Vercel（2026-12-21）
+
+- 現況（2026-12-21 查核）：Vercel 上還沒有連結這個 repo 的專案，也沒有任何 production 或 preview 部署。以下是部署設定與理由，實際送出的 header 要等第一次部署後用 `curl -I` 驗證。
 
 - 線上版發布在 Vercel，不用 GitHub Pages（原本的 `pages.yml` 已移除）。主因是 GitHub Pages 不能自訂 response header，CSP 只能用 `<meta>` 送出，而 `<meta>` 不支援 `frame-ancestors`，頁面可以被任何網站用 iframe 嵌入。第二階段會有「提交修改」按鈕，頁面也會持有 PAT，到時候 clickjacking 就是實際風險。
 - 其他理由：每個 PR 有 preview deployment；第二階段若改用 OAuth，換 token 用的 serverless function 可以放在同一個專案。
