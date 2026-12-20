@@ -146,6 +146,56 @@ describe('GitHubProjectClient', () => {
     expect(rawAfter).toEqual([`https://raw.githubusercontent.com/${OWNER}/${REPO}/${next}/docs/decisions/0002-b.md`])
   })
 
+  it('spends two API requests per commit without a token and one per idle poll', async () => {
+    vi.useFakeTimers()
+    const next = 'd'.repeat(40)
+    const files = await diskFiles(DEMO)
+    const moved = new Map(files)
+    let head = COMMIT
+    const gh = fakeGitHub(files, { commits: new Map([[next, moved]]), head: () => head })
+    const api = () => gh.calls.filter((c) => c.startsWith('https://api.github.com/'))
+    const client = new GitHubProjectClient(target, { fetch: gh.fetch, storage: memoryStorage(), pollMs: 1000 })
+
+    const first = await client.getProject()
+    expect(api()).toEqual([
+      `https://api.github.com/repos/${OWNER}/${REPO}/commits/main`,
+      `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${COMMIT}?recursive=1`,
+    ])
+
+    const loaded = gh.calls.length
+    await client.getProject()
+    await client.getRaw(first.docs[0].docKey)
+    await client.getArchitecture()
+    await client.putLayout(first.layout.revision, { 'ADR-001': { x: 1, y: 1 } })
+    expect(gh.calls.slice(loaded)).toEqual([])
+
+    const stop = client.subscribe(handlers())
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(gh.calls.slice(loaded)).toEqual(Array(3).fill(`https://api.github.com/repos/${OWNER}/${REPO}/commits/main`))
+
+    head = next
+    await vi.advanceTimersByTimeAsync(1000)
+    stop()
+    const beforeReload = gh.calls.length
+    await client.getProject()
+    const reload = gh.calls.slice(beforeReload)
+    expect(reload.filter((c) => c.startsWith('https://api.github.com/'))).toEqual([
+      `https://api.github.com/repos/${OWNER}/${REPO}/git/trees/${next}?recursive=1`,
+    ])
+    expect(reload.filter((c) => c.startsWith('https://raw.githubusercontent.com/'))).toEqual([])
+  })
+
+  it('with a token, fetches each blob through the API once', async () => {
+    const files = await diskFiles(DEMO)
+    const gh = fakeGitHub(files)
+    const client = new GitHubProjectClient(target, { fetch: gh.fetch, storage: memoryStorage(), token: 't' })
+    await client.getProject()
+    const blobs = gh.calls.filter((c) => c.includes('/git/blobs/'))
+    expect(gh.calls.filter((c) => c.startsWith('https://raw.githubusercontent.com/'))).toEqual([])
+    expect(new Set(blobs).size).toBe(blobs.length)
+    expect(gh.calls).toHaveLength(2 + blobs.length)
+  })
+
   it('backs off until the rate limit resets', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(Date.UTC(2026, 11, 20))
