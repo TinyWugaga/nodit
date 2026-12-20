@@ -1,4 +1,3 @@
-import { readdir, readFile } from 'node:fs/promises'
 import path, { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
@@ -7,68 +6,12 @@ import { collectDocs, collectReviews, crossValidate, readLayoutFrom } from '../c
 import { loadConfig } from '../core/config'
 import { GitHubError, githubProjectId, githubSource, resolveCommit, type GitHubFetch } from '../core/github'
 import { gitBlobHash } from '../core/parse'
+import { COMMIT, diskFiles, fakeGitHub, OWNER, REPO, type FakeFile } from './fixtures/fakeGitHub'
 import { CONFIG_INVALID, loadConfigFrom, parseConfig } from '../core/projectConfig'
 import { readLayout, scanDocs, scanReviews } from '../core/scan'
 
 const ROOT = fileURLToPath(new URL('..', import.meta.url))
 const DEMO = join(ROOT, 'examples/demo')
-const COMMIT = 'c'.repeat(40)
-const OWNER = 'acme'
-const REPO = 'docs'
-
-type FakeFile = { bytes: Uint8Array; mode?: string }
-
-/** An in-process stand-in for api.github.com and raw.githubusercontent.com serving one commit. */
-function fakeGitHub(files: Map<string, FakeFile>, opts: { truncated?: boolean; corrupt?: string } = {}) {
-  const calls: string[] = []
-  const bySha = new Map<string, Uint8Array>()
-  const tree: { path: string; mode: string; type: string; sha: string }[] = []
-  const dirs = new Set<string>()
-  for (const [p, f] of files) {
-    const sha = gitBlobHash(f.bytes)
-    bySha.set(sha, f.bytes)
-    tree.push({ path: p, mode: f.mode ?? '100644', type: 'blob', sha })
-    const segs = p.split('/')
-    for (let i = 1; i < segs.length; i++) dirs.add(segs.slice(0, i).join('/'))
-  }
-  for (const d of dirs) tree.push({ path: d, mode: '040000', type: 'tree', sha: 'f'.repeat(40) })
-
-  const fetch: GitHubFetch = async (url, init) => {
-    calls.push(url)
-    const u = new URL(url)
-    const ok = (body: BodyInit) => new Response(body, { status: 200 })
-    const auth = init.headers.Authorization
-    if (u.host === 'api.github.com') {
-      const m = u.pathname.match(/^\/repos\/([^/]+)\/([^/]+)\/(commits|git\/trees|git\/blobs)\/(.+)$/)
-      if (!m || m[1] !== OWNER || m[2] !== REPO) return new Response('{}', { status: 404 })
-      if (m[3] === 'commits') return m[4] === 'main' ? ok(COMMIT) : new Response('{}', { status: 404 })
-      if (m[3] === 'git/trees') return m[4] === COMMIT ? ok(JSON.stringify({ sha: COMMIT, tree, truncated: !!opts.truncated })) : new Response('{}', { status: 404 })
-      if (!auth) return new Response('{}', { status: 401 })
-      const bytes = bySha.get(m[4])
-      return bytes ? ok(new Uint8Array(bytes)) : new Response('{}', { status: 404 })
-    }
-    if (u.host === 'raw.githubusercontent.com') {
-      const prefix = `/${OWNER}/${REPO}/${COMMIT}/`
-      if (!u.pathname.startsWith(prefix)) return new Response('', { status: 404 })
-      const rel = u.pathname.slice(prefix.length).split('/').map(decodeURIComponent).join('/')
-      if (rel === opts.corrupt) return ok('tampered')
-      const f = files.get(rel)
-      return f ? ok(new Uint8Array(f.bytes)) : new Response('', { status: 404 })
-    }
-    return new Response('', { status: 404 })
-  }
-  return { fetch, calls }
-}
-
-async function diskFiles(root: string): Promise<Map<string, FakeFile>> {
-  const files = new Map<string, FakeFile>()
-  for (const e of (await readdir(root, { recursive: true, withFileTypes: true })) as import('node:fs').Dirent[]) {
-    if (!e.isFile()) continue
-    const full = join(e.parentPath, e.name)
-    files.set(path.relative(root, full).split(path.sep).join('/'), { bytes: new Uint8Array(await readFile(full)) })
-  }
-  return files
-}
 
 describe('githubSource', () => {
   for (const token of [undefined, 'test-token']) {

@@ -7,8 +7,7 @@ import { sha1 } from './parse'
 import { resolveInScope } from './scope'
 import { ValidationError, type InitOps, type Writer } from './writer'
 import {
-  BLOCK_END,
-  BLOCK_START_RE,
+  findBlock,
   GITIGNORE_LINES,
   renderAgentsBlock,
   renderArchitecture,
@@ -21,7 +20,7 @@ import {
 } from './templates'
 import { listWorkflowFiles } from './workflow'
 
-export { lineDiff }
+export { findBlock, lineDiff }
 
 export type InitAction = 'create' | 'append' | 'upgrade' | 'skip' | 'conflict'
 
@@ -55,18 +54,6 @@ export function publicPlan(plan: InitPlan) {
     workflow: plan.workflow,
     items: plan.items.map(({ mode: _m, text: _t, managedKey: _k, rendered: _r, ...rest }) => rest),
   }
-}
-
-/** The single, complete Nodit block in a shared file, or why there is none. */
-export function findBlock(text: string): { start: number; end: number } | 'none' | 'malformed' {
-  const starts = [...text.matchAll(BLOCK_START_RE)]
-  const ends = text.split(BLOCK_END).length - 1
-  if (!starts.length && !ends) return 'none'
-  if (starts.length !== 1 || ends !== 1) return 'malformed'
-  const start = starts[0].index!
-  const endAt = text.indexOf(BLOCK_END)
-  if (endAt < start) return 'malformed'
-  return { start, end: endAt + BLOCK_END.length }
 }
 
 function blockItem(path: string, label: string, buf: Buffer | null, rendered: string, baseline: string | undefined): Internal {

@@ -68,6 +68,14 @@
 | 1 | 讀取來源抽象化；`parse.ts`、`scan.ts` 去掉對 `node:crypto`、`Buffer` 的直接依賴；唯讀線上版 | 公開 repo 可在線上看到與本地相同的 graph |
 | 2 | 草稿、重放、提交成 PR；`nodit validate` 與 CI 範本 | 一次提交產生一個 commit 與一個 PR，CI 擋得下 ID 重複 |
 
+### 第一階段的實作（2026-12-20）
+
+- 入口：`?repo=owner/name&ref=<branch>`，`ref` 省略時讀預設 branch。線上版以 `npm run build:online` 建置到 `dist-online/`，`.github/workflows/pages.yml` 手動觸發部署到 GitHub Pages。沒有 `?repo=` 時顯示選 repo 的頁面。
+- 靜態主機送不了 header，CSP 以 `<meta>` 寫進頁面：`connect-src` 只多開 `api.github.com` 與 `raw.githubusercontent.com`，`img-src` 仍是 `'self'`，維持 0010 的「markdown 不能讓瀏覽器連到其他主機」。
+- 本地 server 與線上版共用 `core/snapshot.ts` 的 `scanProject` 產生 snapshot，差異只在讀檔來源與資料夾是否存在的判斷（git tree 沒有空資料夾）。
+- 唯讀：所有文件與 review 標成不可寫，寫入方法一律回 `auth`，UI 隱藏新增、刪除、init、切換專案與匯入。拖曳後的座標只存在該瀏覽器的 localStorage，疊在 repo 的 layout 檔上。
+- 驗證：以 `TinyWugaga/nodit` 的 main（`52ab29a`）比對，線上與本地的 snapshot 只差在 `projectId`：該 repo 的 config 沒寫 `projectId`，本地版的預設值取自專案路徑，線上版取自 `owner/repo`。一次載入用了 2 次 API 與 19 次 raw 請求。
+
 ## 後果
 
 - 本地版與線上版的寫入規則只有一份；差異只在 IO 與並行控制（本地是 lock 加 revision，線上是重放加 PR）。

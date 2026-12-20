@@ -491,3 +491,15 @@ export function renderArchitecture() {
 }
 
 export const GITIGNORE_LINES = ['.nodit/writer.lock', '.nodit/owner.json', '.nodit/token']
+
+/** The single, complete Nodit block in a shared file, or why there is none. */
+export function findBlock(text: string): { start: number; end: number } | 'none' | 'malformed' {
+  const starts = [...text.matchAll(BLOCK_START_RE)]
+  const ends = text.split(BLOCK_END).length - 1
+  if (!starts.length && !ends) return 'none'
+  if (starts.length !== 1 || ends !== 1) return 'malformed'
+  const start = starts[0].index!
+  const endAt = text.indexOf(BLOCK_END)
+  if (endAt < start) return 'malformed'
+  return { start, end: endAt + BLOCK_END.length }
+}

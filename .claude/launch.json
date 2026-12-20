@@ -28,6 +28,31 @@
         "--strictPort"
       ],
       "port": 5174
+    },
+    {
+      "name": "nodit-online",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "run",
+        "dev:online"
+      ],
+      "port": 5175
+    },
+    {
+      "name": "nodit-online-preview",
+      "runtimeExecutable": "npx",
+      "runtimeArgs": [
+        "vite",
+        "preview",
+        "--mode",
+        "online",
+        "--outDir",
+        "dist-online",
+        "--port",
+        "5176",
+        "--strictPort"
+      ],
+      "port": 5176
     }
   ]
 }

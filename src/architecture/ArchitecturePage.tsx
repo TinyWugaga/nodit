@@ -34,8 +34,9 @@ const MERMAID_THEME = {
 }
 
 export function ArchitecturePage() {
-  const { architecture, docs, theme, focusCard, setInitOpen, initialized } = useProject(
+  const { architecture, docs, theme, focusCard, setInitOpen, initialized, readOnly } = useProject(
     useShallow((s) => ({
+      readOnly: s.readOnly,
       architecture: s.architecture,
       docs: s.docs,
       theme: s.theme,
@@ -192,7 +193,7 @@ export function ArchitecturePage() {
             <p>
               找不到 <code className="mono">{file.path}</code>。這份文件描述系統架構，文中的 ADR-001、MS-01、T-001 這類代號會自動連到卡片。
             </p>
-            <button type="button" className="btn btn--primary" onClick={() => setInitOpen(true)}>
+            <button type="button" className="btn btn--primary" hidden={readOnly} onClick={() => setInitOpen(true)}>
               <Rocket size={14} />
               {initialized ? '用 init 建立模板' : '開始 init'}
             </button>

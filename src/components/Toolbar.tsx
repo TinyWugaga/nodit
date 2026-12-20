@@ -15,8 +15,9 @@ const ADD_KEYS: Record<string, CardKind> = Object.fromEntries(CARD_KINDS.map((k)
 const FIT = { duration: 400, padding: 0.15 }
 
 export function Toolbar() {
-  const { tool, setTool, showAllLinks, toggleAllLinks, arrangeBySpec } = useProject(
+  const { tool, setTool, showAllLinks, toggleAllLinks, arrangeBySpec, readOnly } = useProject(
     useShallow((s) => ({
+      readOnly: s.readOnly,
       tool: s.tool,
       setTool: s.setTool,
       showAllLinks: s.showAllLinks,
@@ -36,7 +37,7 @@ export function Toolbar() {
       if (e.metaKey || e.ctrlKey || e.altKey || isTyping(e.target)) return
       const key = e.key.toLowerCase()
       if (ADD_KEYS[key]) void add(ADD_KEYS[key])
-      else if (key === 'n') setMenuOpen((o) => !o)
+      else if (key === 'n' && !readOnly) setMenuOpen((o) => !o)
       else if (key === 'v') setTool('select')
       else if (key === 'h') setTool('hand')
       else if (key === 'f') fitView(FIT)
@@ -82,9 +83,9 @@ export function Toolbar() {
         </button>
       </div>
 
-      <span className="hud__div" />
+      <span className="hud__div" hidden={readOnly} />
 
-      <div className="hud__add" ref={menuRef}>
+      <div className="hud__add" ref={menuRef} hidden={readOnly}>
         <button type="button" className="btn btn--primary" title="Add node (N)" aria-expanded={menuOpen} onClick={() => setMenuOpen((o) => !o)}>
           <Plus size={16} />
           Add Node

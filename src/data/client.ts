@@ -39,6 +39,8 @@ export type LayoutResult =
 
 /** Transport-agnostic access to one project. HTTP today; IPC if Nodit is ever wrapped in Electron. */
 export interface ProjectClient {
+  /** every write fails with `auth`; the UI hides write affordances */
+  readonly readOnly: boolean
   /** increments every time the event stream (re)connects */
   readonly connGen: number
   /** session of the snapshot this tab shows; every write carries it and the server refuses a mismatch */

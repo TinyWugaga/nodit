@@ -7,6 +7,8 @@ import { HelpPanel } from './components/HelpPanel'
 import { InitPanel } from './components/InitPanel'
 import { DeleteDialog, RawEditor, Toast } from './components/Overlays'
 import { ProjectSwitcher, SwitchedAway } from './components/ProjectSwitcher'
+import { TokenForm } from './components/RepoPicker'
+import { readToken } from './data/githubClient'
 import { isTyping, useFocusNode } from './hooks'
 import { Inspector } from './components/Inspector'
 import { ReviewViewer } from './components/ReviewViewer'
@@ -64,25 +66,26 @@ function FitOnFirstLoad() {
 }
 
 function StatusBanner() {
-  const { initialized, loadError, compromised, meta, setInitOpen } = useProject(
-    useShallow((s) => ({ initialized: s.initialized, loadError: s.loadError, compromised: s.compromised, meta: s.meta, setInitOpen: s.setInitOpen })),
+  const { initialized, loadError, compromised, meta, setInitOpen, readOnly } = useProject(
+    useShallow((s) => ({ initialized: s.initialized, loadError: s.loadError, compromised: s.compromised, meta: s.meta, setInitOpen: s.setInitOpen, readOnly: s.readOnly })),
   )
   const message = compromised
     ? `寫入鎖已失效，已停止寫入：${compromised}`
     : loadError
-      ? `無法連線到 Nodit server：${loadError}`
+      ? `${readOnly ? '無法讀取 GitHub repo' : '無法連線到 Nodit server'}：${loadError}`
       : meta && !initialized
-        ? '這個專案尚未初始化（找不到 nodit.config.json），目前以預設路徑讀取'
+        ? `這個${readOnly ? ' repo' : '專案'}尚未初始化（找不到 nodit.config.json），目前以預設路徑讀取`
         : null
   if (!message) return null
   return (
     <div className="banner">
       {message}
-      {meta && !initialized && !compromised && !loadError && (
+      {meta && !initialized && !compromised && !loadError && !readOnly && (
         <button type="button" className="btn btn--primary" onClick={() => setInitOpen(true)}>
           開始 init
         </button>
       )}
+      {readOnly && loadError && !readToken() && <TokenForm />}
     </div>
   )
 }
