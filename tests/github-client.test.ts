@@ -148,6 +148,7 @@ describe('GitHubProjectClient', () => {
 
   it('backs off until the rate limit resets', async () => {
     vi.useFakeTimers()
+    vi.setSystemTime(Date.UTC(2026, 11, 20))
     const resetAt = Math.floor(Date.now() / 1000) + 600
     const fetch = vi.fn(async () => new Response('{}', { status: 403, headers: { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(resetAt) } }))
     const client = new GitHubProjectClient(target, { fetch, storage: memoryStorage(), pollMs: 1000 })
