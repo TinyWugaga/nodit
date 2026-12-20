@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-21
+
 ### Added
 
 - 新的卡片類型 Spec（`docs/specs/SPEC-001-<slug>.md`），放在 ADR 與 Task 之間，寫「具體怎麼做」：`## Scope`、`## Design`、`## Acceptance Criteria`。設計見 [decision 0009](docs/decisions/0009-spec-cards.md)。
@@ -118,7 +120,8 @@
 - 匯入舊版 localStorage JSON，可中斷後繼續。
 - 寫入鎖：同一個專案只允許一個 Nodit server 寫入。
 
-[Unreleased]: https://github.com/TinyWugaga/nodit/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/TinyWugaga/nodit/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/TinyWugaga/nodit/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TinyWugaga/nodit/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TinyWugaga/nodit/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/TinyWugaga/nodit/compare/v0.2.0...v0.3.0
