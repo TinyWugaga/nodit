@@ -336,6 +336,7 @@ describe('init', () => {
         expect.arrayContaining([
           '.claude/skills/nodit-flow/SKILL.md',
           '.claude/skills/nodit-flow/playbooks/feature.md',
+          '.claude/skills/nodit-flow/playbooks/decision.md',
           '.claude/skills/nodit-flow/references/principles.md',
           '.claude/skills/nodit-flow/references/progress.md',
           '.claude/skills/nodit-flow/references/claude-code.md',

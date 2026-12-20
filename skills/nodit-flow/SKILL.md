@@ -37,8 +37,9 @@ disable-model-invocation: true
 | playbook | 用在 |
 | --- | --- |
 | `feature` | 新功能，或改變既有行為 |
+| `decision` | 只想討論決策、比較方向，還不打算實作，例如「該用哪個資料庫」「A 還是 B」 |
 
-沒有適合的 playbook 時，照 `feature` 的步驟做，並在回覆開頭說明你這樣選的原因。
+需求同時要決定方向又要實作時，用 `feature`，它的「選技術方向」步驟已包含決策。沒有適合的 playbook 時，照 `feature` 的步驟做，並在回覆開頭說明你這樣選的原因。
 
 ## 執行
 
