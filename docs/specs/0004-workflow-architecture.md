@@ -109,6 +109,8 @@ flowchart LR
 | 6. 驗證 | `nodit-verify` | Spec 改為 `implemented` | 不需要 |
 | 7. 回報 | — | 開 PR，回覆列出改了哪些卡片 | 審 PR |
 
+步驟 3 要對照 `implements` 裡每份 ADR 的 `## Risks`：每一列的緩解措施寫成驗收條件，或在 Scope 寫明這次不做與原因（2026-12-21 實測時，ADR 的「遷移要有測試」沒進驗收條件，因此補上這條）。
+
 使用者只在步驟 1 到 3 介入。步驟 2 不一定會發生：需求不涉及新的技術選擇時跳過，並在 todo 裡寫理由。
 
 ### 5. decision playbook

@@ -4,6 +4,11 @@
 
 ## [Unreleased]
 
+### Changed
+
+- `/nodit-flow` 的 feature playbook 完成 Spec 時，所實作 ADR 的每個風險都要對應到一條驗收條件，或寫明這次不做的原因，避免 ADR 列出的緩解措施在實作時被漏掉。
+- `nodit-grill` 在使用者全部照推薦、沒有下一輪時，會說明原因，不會看起來像漏問。
+
 ## [0.6.0] - 2026-12-21
 
 ### Added
