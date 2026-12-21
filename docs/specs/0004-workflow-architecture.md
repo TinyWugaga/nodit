@@ -169,4 +169,4 @@ flowchart LR
 - [x] 上面四條都有 vitest 測試，`npm test` 通過。
 - [ ] 在一個範例專案用 Claude Code 執行 `/nodit-flow` 加一個小功能，結束後 `docs/` 內有：一份含 `## Summary`、`## Options`、`## Risks` 的 ADR，一份 `implemented` 的 Spec，至少兩張 `done` 且有 `## Log` 的 Task。
 - [ ] 上一條產出的卡片在 Nodit UI 正常顯示，沒有新的診斷錯誤。
-- [ ] 用 Claude Code 執行 `/nodit-flow` 只討論一個技術選擇，結束後只多出 `accepted` 或 `proposed` 的 ADR，沒有新的 Spec、Task 或程式碼變更。
+- [x] 用 Claude Code 執行 `/nodit-flow` 只討論一個技術選擇，結束後只多出 `accepted` 或 `proposed` 的 ADR，沒有新的 Spec、Task 或程式碼變更（2026-12-21 Tiny 本機實測：選 `decision` playbook，產出一份 accepted ADR 與 `docs/DEVELOPER.md`，沒有 Spec、Task 或程式碼）。
