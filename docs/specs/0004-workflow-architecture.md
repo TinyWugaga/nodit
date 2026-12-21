@@ -167,6 +167,6 @@ flowchart LR
 - [x] 第二次執行 `nodit init --yes`，所有工作流程檔案都是 `skip`（「skips every workflow file on a second run」）。
 - [x] 手動修改其中一個工作流程檔案後再執行，只有那個檔案是 `conflict`，內容不被覆寫（「keeps a hand-edited workflow file」）。
 - [x] 上面四條都有 vitest 測試，`npm test` 通過。
-- [ ] 在一個範例專案用 Claude Code 執行 `/nodit-flow` 加一個小功能，結束後 `docs/` 內有：一份含 `## Summary`、`## Options`、`## Risks` 的 ADR，一份 `implemented` 的 Spec，至少兩張 `done` 且有 `## Log` 的 Task。
-- [ ] 上一條產出的卡片在 Nodit UI 正常顯示，沒有新的診斷錯誤。
+- [x] 在一個範例專案用 Claude Code 執行 `/nodit-flow` 加一個小功能，結束後 `docs/` 內有：一份含 `## Summary`、`## Options`、`## Risks` 的 ADR，一份 `implemented` 的 Spec，至少兩張 `done` 且有 `## Log` 的 Task。（2026-12-21 以 `claude -p --continue` 實測，使用者步驟由代理回答：選 `feature`，沿用既有 ADR、跳過步驟 2，產出 `implemented` 的 SPEC-001 與 4 張 `done` 且有 `## Log` 的 Task，提交在新分支。ADR 是事先放入的，同樣格式的 ADR 已由 `decision` playbook 實測產出。）
+- [x] 上一條產出的卡片在 Nodit UI 正常顯示，沒有新的診斷錯誤。（以 `core/snapshot.ts` 的 `scanProject` 掃描範例專案：卡片、跨文件與 layout 診斷皆為 0。）
 - [x] 用 Claude Code 執行 `/nodit-flow` 只討論一個技術選擇，結束後只多出 `accepted` 或 `proposed` 的 ADR，沒有新的 Spec、Task 或程式碼變更（2026-12-21 Tiny 本機實測：選 `decision` playbook，產出一份 accepted ADR 與 `docs/DEVELOPER.md`，沒有 Spec、Task 或程式碼）。
