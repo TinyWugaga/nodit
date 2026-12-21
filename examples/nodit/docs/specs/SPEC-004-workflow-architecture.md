@@ -2,7 +2,7 @@
 id: SPEC-004
 type: spec
 title: 工作流程架構
-status: approved
+status: implemented
 date: 2026-12-13
 implements: [ADR-012]
 adr_rev:
