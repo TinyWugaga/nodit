@@ -1,6 +1,6 @@
 # 0011 — 線上版：以 GitHub repo 作為資料來源
 
-- 狀態：Accepted（2026-12-21；唯讀線上版的程式碼與 `vercel.json` 隨 #25–#27 合併，但 Vercel 專案尚未建立，還沒有部署；「提交修改」開 PR 的寫入流程尚未實作）
+- 狀態：Accepted（2026-12-21；唯讀線上版隨 #25–#27 上線，部署在 Vercel 專案 `nodit`，網址 https://nodit-nine.vercel.app；「提交修改」開 PR 的寫入流程尚未實作）
 - 日期：2026-12-19
 - 延伸：0003 的資料來源與寫入協定（本地版不變）
 
@@ -75,14 +75,14 @@
 
 ### 發布到 Vercel（2026-12-21）
 
-- 現況（2026-12-21 查核）：Vercel 上還沒有連結這個 repo 的專案，也沒有任何 production 或 preview 部署。以下是部署設定與理由，實際送出的 header 要等第一次部署後用 `curl -I` 驗證。
+- 部署（2026-12-21）：Vercel 專案 `nodit` 連結本 repo，production branch 是 `main`，第一次部署建自 `945b94b`。實際回應的 header 已確認：`content-security-policy` 與 `ONLINE_CSP` 相同（含 `frame-ancestors 'none'`），另有 `x-content-type-options: nosniff`、`referrer-policy: no-referrer`。
 
 - 線上版發布在 Vercel，不用 GitHub Pages（原本的 `pages.yml` 已移除）。主因是 GitHub Pages 不能自訂 response header，CSP 只能用 `<meta>` 送出，而 `<meta>` 不支援 `frame-ancestors`，頁面可以被任何網站用 iframe 嵌入。第二階段會有「提交修改」按鈕，頁面也會持有 PAT，到時候 clickjacking 就是實際風險。
 - 其他理由：每個 PR 有 preview deployment；第二階段若改用 OAuth，換 token 用的 serverless function 可以放在同一個專案。
 - `vercel.json` 設定 build 指令、輸出目錄，並在所有路徑送出 `server/csp.ts` 的 `ONLINE_CSP`（含 `frame-ancestors 'none'`）、`X-Content-Type-Options: nosniff`、`Referrer-Policy: no-referrer`。頁面另外帶一份不含 `frame-ancestors` 的 `<meta>` CSP（`ONLINE_META_CSP`），讓 `vite preview` 與其他主機也套用同樣的限制。`tests/online-deploy.test.ts` 檢查 `vercel.json` 與 `csp.ts` 一致。
 - 部署在網域根目錄，`base` 不再用相對路徑。
 - 設定依據：Vercel 官方文件 [vercel.json](https://vercel.com/docs/project-configuration/vercel-json) 的 `buildCommand`、`outputDirectory`、`framework`、`headers`，2026-12-21 查閱。
-- Vercel 方案的使用條款（例如 Hobby 方案是否允許此用途）尚未查證，正式公開前要確認。
+- 方案：目前在 Hobby。Vercel [Terms of Service](https://vercel.com/legal/terms) 第 4 節規定 Hobby 只能用於「personal or non-commercial use」，並保留隨時停用 Hobby 專案的權利；條款沒有定義 commercial use，也沒有針對開源專案的條文。個人維護、免費公開的開源工具屬於非商業用途。改成公司或團隊的工作用途、或加入收費功能時，要先換成 Pro。用量依 [Fair Use Guidelines](https://vercel.com/docs/limits/fair-use-guidelines) 的 Hobby 欄：Fast Data Transfer 每月 100 GB、Fast Origin Transfer 10 GB，超過時整個 Hobby team 可能被暫停。線上版的 repo 內容由瀏覽器直接向 GitHub 取得，不經過 Vercel，Vercel 只送出靜態檔。（Terms 2026-10-19 版、Fair Use 2026-12-15 版，2026-12-21 查閱）
 - 本地 server 與線上版共用 `core/snapshot.ts` 的 `scanProject` 產生 snapshot，差異只在讀檔來源與資料夾是否存在的判斷（git tree 沒有空資料夾）。
 - 唯讀：所有文件與 review 標成不可寫，寫入方法一律回 `auth`，UI 隱藏新增、刪除、init、切換專案與匯入。拖曳後的座標只存在該瀏覽器的 localStorage，疊在 repo 的 layout 檔上。
 - 驗證：以 `TinyWugaga/nodit` 的 main（`52ab29a`）比對，線上與本地的 snapshot 只差在 `projectId`：該 repo 的 config 沒寫 `projectId`，本地版的預設值取自專案路徑，線上版取自 `owner/repo`。一次載入用了 2 次 API 與 19 次 raw 請求。
