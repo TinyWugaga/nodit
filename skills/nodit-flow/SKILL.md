@@ -1,6 +1,6 @@
 ---
 name: nodit-flow
-description: 用 Nodit 工作流程處理開發任務：讀需求、選 playbook、逐步執行，並把決策與進度寫回 Nodit 卡片。使用者輸入 /nodit-flow，或要求「照 nodit 流程做」時使用。
+description: 用 Nodit 工作流程處理開發任務：讀需求、選 playbook、逐步執行，並把決策與進度寫回 Nodit 卡片。只在使用者輸入 /nodit-flow 時使用。
 disable-model-invocation: true
 ---
 
