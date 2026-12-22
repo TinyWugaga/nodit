@@ -53,6 +53,44 @@ nodit
 
 `nodit init` 會列出計畫，經你確認後才寫入。它只會新增檔案或附加內容，不會覆寫你的內容。也可以直接在 UI 裡初始化：Sidebar 底部的火箭按鈕，或尚未初始化時頂部橫幅上的「開始 init」。
 
+## 使用 skills
+
+`nodit init` 會把 skills 裝到 `.claude/skills/`。在 Claude Code 依你想做的事輸入：
+
+| 想做的事 | 輸入 | 得到什麼 |
+| --- | --- | --- |
+| 做新功能，或改變既有行為 | `/nodit-flow <需求>` | ADR（有技術選擇時）、Spec、Task、程式碼與 PR |
+| 只討論技術方向，先不實作 | `/nodit-flow <問題>`，並說明先不實作 | ADR |
+| 評估既有卡片 | `/nodit-review ADR-001` | `docs/reviews/` 裡的一份 review |
+| 處理 review 的 findings | `/nodit-review-resolve` | 修改後的卡片或新 Task |
+| 只寫或修改一張卡片 | `/nodit-adr`、`/nodit-spec`、`/nodit-milestone`、`/nodit-task` | 符合格式的卡片 |
+| 更新架構文件 | `/nodit-architecture` | 更新後的 `docs/ARCHITECTURE.md` |
+
+`/nodit-flow` 只能由你輸入，AI 不會自己啟動。第一次執行時，專案裡如果沒有 `docs/DEVELOPER.md`，它會先問你熟悉與不熟悉的領域。
+
+它依需求選一份 playbook。要實作時走 `feature` playbook，固定在前三步等你回覆，之後遇到需要你處理的阻礙才會停下：
+
+```mermaid
+flowchart LR
+  subgraph you["等你回覆"]
+    A["對齊需求<br/>/nodit-grill"] --> B["選技術方向<br/>/nodit-decide"] --> C["確認 Spec<br/>/nodit-spec"]
+  end
+  subgraph auto["自動進行"]
+    D["拆 Task<br/>/nodit-plan"] --> E["實作<br/>/nodit-tdd"] --> F["驗證<br/>/nodit-verify"] --> G["開 PR"]
+    F -.->|"失敗"| E
+  end
+  C --> D
+```
+
+只討論方向時走 `decision` playbook，寫完 ADR 就停下，不寫 Spec 與程式碼：
+
+```mermaid
+flowchart LR
+  A["釐清要決定什麼（等你回覆）<br/>/nodit-grill"] --> B["比較選項，寫成 ADR<br/>/nodit-decide"] --> C["確認或改選（等你回覆）"] --> D["回報後停下"]
+```
+
+各步驟的完整規則在 [`skills/`](https://github.com/TinyWugaga/nodit/tree/main/skills)。
+
 ## 指令
 
 | 指令 | 說明 |
