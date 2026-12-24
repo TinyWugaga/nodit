@@ -4,6 +4,8 @@
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-24
+
 ### Added
 
 - `/nodit-code-review`：審查程式碼改動。先對照專案規範與 Spec，再找錯誤與風險，finding 分成合併前必修（P0）、應該修（P1）、小事（P2），並檢查每條驗收條件都有測試或人工驗收步驟。結果寫成掛在 Spec 或 Task 上的 review，正文記錄審查的 commit 範圍；沒有對應的卡片時只回覆結果，不寫檔。
@@ -143,7 +145,8 @@
 - 匯入舊版 localStorage JSON，可中斷後繼續。
 - 寫入鎖：同一個專案只允許一個 Nodit server 寫入。
 
-[Unreleased]: https://github.com/TinyWugaga/nodit/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/TinyWugaga/nodit/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/TinyWugaga/nodit/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/TinyWugaga/nodit/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/TinyWugaga/nodit/compare/v0.4.0...v0.5.0
 [0.4.0]: https://github.com/TinyWugaga/nodit/compare/v0.3.0...v0.4.0
