@@ -1,4 +1,4 @@
-<!-- nodit:start v8 -->
+<!-- nodit:start v9 -->
 Nodit 的卡片格式與規則寫在 AGENTS.md，由下一行匯入：
 
 @AGENTS.md

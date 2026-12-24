@@ -28,7 +28,7 @@ describe('workflow skill references, resolved in the installed layout', () => {
     expect(names.filter((n) => !skillNames.has(n.name))).toEqual([])
   })
 
-  it.each(['nodit-decide', 'nodit-plan', 'nodit-tdd'])('%s reads project conventions from the one shared file', (name) => {
+  it.each(['nodit-decide', 'nodit-plan', 'nodit-tdd', 'nodit-code-review'])('%s reads project conventions from the one shared file', (name) => {
     const text = files.find((f) => f.path === `${SKILLS}/${name}/SKILL.md`)!.text
     expect(text).toContain('`../nodit-flow/references/project-conventions.md`')
   })
@@ -45,6 +45,13 @@ describe('workflow skill references, resolved in the installed layout', () => {
     expect(verify).toContain('有 👤 還沒確認時，Spec 維持 `approved`')
     expect(verify).toContain('## Manual Checks')
     expect(flowFile('playbooks/feature.md')).toContain('還有「👤 需人工」或「無法驗證」的條件時，維持 `approved`')
+  })
+
+  it('reviews the code after verifying and before reporting', () => {
+    const playbook = flowFile('playbooks/feature.md')
+    const order = ['`nodit-verify` skill，逐條', '`nodit-code-review` skill', '**收尾與回報**'].map((s) => playbook.indexOf(s))
+    expect(order.every((i) => i > -1)).toBe(true)
+    expect(order).toEqual([...order].sort((a, b) => a - b))
   })
 
   it('reads project conventions before /nodit-flow picks a playbook', () => {

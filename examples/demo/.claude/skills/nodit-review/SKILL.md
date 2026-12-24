@@ -1,7 +1,7 @@
 ---
 name: nodit-review
 description: 被要求評估、審查或 review 這個專案的 ADR、Spec、Milestone 或 Task 時使用。把評估結果寫成 docs/reviews/ 裡的新檔案，Nodit 會把它掛到目標卡片上。
-# nodit-managed v8
+# nodit-managed v9
 ---
 
 # 評估卡片（Nodit review 格式）
