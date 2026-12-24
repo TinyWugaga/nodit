@@ -51,7 +51,51 @@ nodit
 
 打開 http://127.0.0.1:4319 。
 
-`nodit init` 會列出計畫，經你確認後才寫入。它只會新增檔案或附加內容，不會覆寫你的內容。也可以直接在 UI 裡初始化：Sidebar 底部的火箭按鈕，或尚未初始化時頂部橫幅上的「開始 init」。
+`nodit init` 會列出計畫，經你確認後才寫入。它只會新增檔案或附加內容，不會覆寫你的內容。也可以直接在 UI 裡初始化：Sidebar 底部的火箭按鈕，或尚未初始化時頂部橫幅上的「開始 init」。專案已經有文件或 ADR 時，先看[導入既有專案](#導入既有專案)。
+
+## 導入既有專案
+
+已經有程式碼與文件的專案，先 commit 或 stash 手上的修改，再於專案根目錄執行：
+
+```bash
+npm install -D @tinywugaga/nodit
+npx --no nodit init --dry-run
+npx --no nodit init
+npx --no nodit
+```
+
+`--dry-run` 只列出計畫，不寫入檔案。不是 Node.js 專案時改用全域安裝，並省略指令前的 `npx --no`。
+
+執行 `init` 前先確認：
+
+- **ADR 不在 `docs/decisions/`**：先在根目錄建立 `nodit.config.json` 指定路徑，例如 `{ "paths": { "adr": "docs/adr" } }`。其他可調整的路徑是 `spec`、`milestone`、`task`、`review`、`architecture`。
+- **不需要開發工作流程 skills**：加上 `--no-workflow`。連 AI 指令檔都不需要時用 `--no-ai`。
+
+`init` 對既有檔案的處理：
+
+| 既有內容 | 結果 |
+| --- | --- |
+| `AGENTS.md`、`CLAUDE.md`、`.gitignore` | 在檔尾附加 Nodit 的內容，原文保留 |
+| `docs/ARCHITECTURE.md` | 不修改 |
+| 同路徑、內容不同的 skill 檔 | 列為衝突，保留你的檔案，其餘項目照常寫入 |
+
+完成後：
+
+1. 重開 Claude Code，載入新的指令檔與 skills。
+2. 輸入 `/nodit-architecture`，讓 AI 依現有程式碼補上架構文件。
+3. 下一個新功能從 `/nodit-flow <需求>` 開始。既有功能不必回頭補卡片。
+
+### 既有的 ADR
+
+`init` 不會修改既有的 ADR。它們在 Nodit 裡的樣子取決於 frontmatter 與檔名：
+
+| 既有 ADR | 在 Nodit 裡 |
+| --- | --- |
+| 沒有 frontmatter，檔名以編號開頭（`0001-use-pg.md`） | 唯讀卡片，編號取自檔名；status 一律顯示為 `proposed`，不會讀取內文寫的狀態 |
+| 沒有 frontmatter，檔名沒有編號（`use-cache.md`、`README.md`） | 不會變成卡片，只列在 Sidebar 的 Diagnostics |
+| 有 frontmatter，但缺少 `id`、`type`、`title` 等必填欄位 | 不會變成卡片，只列在 Sidebar 的 Diagnostics；**它的編號不會被保留，新 ADR 可能用到同一個編號** |
+
+只需要轉換仍然有效的 ADR：補上 `id`、`type`、`title`、`status` 就能編輯與連線，檔名可以不改（會有一則檔名 warning）。唯讀卡片可以在 Inspector 按「轉換（raw 編輯）」補，寫入前會先顯示 diff。表格最後一種請在建立新 ADR 之前補好，避免編號重複。
 
 ## 使用 skills
 
