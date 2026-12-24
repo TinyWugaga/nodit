@@ -93,9 +93,9 @@ npx --no nodit
 | --- | --- |
 | 沒有 frontmatter，檔名以編號開頭（`0001-use-pg.md`） | 唯讀卡片，編號取自檔名；status 一律顯示為 `proposed`，不會讀取內文寫的狀態 |
 | 沒有 frontmatter，檔名沒有編號（`use-cache.md`、`README.md`） | 不會變成卡片，只列在 Sidebar 的 Diagnostics |
-| 有 frontmatter，但缺少 `id`、`type`、`title` 等必填欄位 | 不會變成卡片，只列在 Sidebar 的 Diagnostics；**它的編號不會被保留，新 ADR 可能用到同一個編號** |
+| 有 frontmatter，但缺少 `id`、`type`、`title` 等必填欄位 | 不會變成卡片，只列在 Sidebar 的 Diagnostics；檔名或 `id` 的編號會保留，新 ADR 不會重複使用 |
 
-只需要轉換仍然有效的 ADR：補上 `id`、`type`、`title`、`status` 就能編輯與連線，檔名可以不改（會有一則檔名 warning）。唯讀卡片可以在 Inspector 按「轉換（raw 編輯）」補，寫入前會先顯示 diff。表格最後一種請在建立新 ADR 之前補好，避免編號重複。
+只需要轉換仍然有效的 ADR：補上 `id`、`type`、`title`、`status` 就能編輯與連線，檔名可以不改（會有一則檔名 warning）。唯讀卡片可以在 Inspector 按「轉換（raw 編輯）」補，寫入前會先顯示 diff。
 
 ## 使用 skills
 

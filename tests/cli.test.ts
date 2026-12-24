@@ -113,6 +113,7 @@ describe('lock recovery', () => {
       await mkdir(p.lockfilePath, { recursive: true })
       const old = new Date(Date.now() - 60_000)
       await utimes(p.lockfilePath, old, old)
+      const before = (await stat(p.lockfilePath)).mtimeMs
       const xs = [child(), child()]
       await Promise.all(xs.map((x) => x.line(1)))
       xs.forEach((x) => x.c.stdin.write('go\n'))
@@ -120,7 +121,7 @@ describe('lock recovery', () => {
       xs.forEach((x) => x.c.stdin.write('release\n'))
       await Promise.all(xs.map((x) => x.done))
       expect(outs, outs.join(' / ')).toEqual(['busy', 'busy'])
-      expect((await stat(p.lockfilePath)).mtimeMs).toBe(old.getTime())
+      expect((await stat(p.lockfilePath)).mtimeMs).toBe(before)
       await rm(p.lockfilePath, { recursive: true })
     }
   }, 60_000)

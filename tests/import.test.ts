@@ -209,6 +209,25 @@ describe('legacy import', () => {
     expect(err.code).toBe('job-mismatch')
   })
 
+  it('answers only after the snapshot includes the imported cards', async () => {
+    const srv = await start({ root, port: 0 })
+    try {
+      const rescan = srv.project.rescan.bind(srv.project)
+      srv.project.rescan = () => new Promise((resolve) => setTimeout(resolve, 200)).then(rescan)
+      const base = `http://127.0.0.1:${srv.port}`
+      const res = await fetch(`${base}/api/import`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Origin: base, 'X-Nodit-Token': srv.owner.token, 'X-Nodit-Session': srv.project.sessionId },
+        body: JSON.stringify({ text: LEGACY }),
+      }).then((r) => r.json())
+      const snap = srv.project.snapshot()
+      expect(snap.docs).toHaveLength(6)
+      expect(res.rev).toBe(snap.rev)
+    } finally {
+      await srv.close()
+    }
+  })
+
   it('imports through the running server, and the CLI routes there too', async () => {
     const srv = await start({ root, port: 0 })
     try {

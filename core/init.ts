@@ -43,7 +43,7 @@ type Internal = InitItem & {
   rendered?: string
 }
 
-export type InitPlan = { planId: string; ai: boolean; workflow: boolean; createdAt: number; items: Internal[] }
+export type InitPlan = { planId: string; ai: boolean; workflow: boolean; createdAt: number; projectId: string; items: Internal[] }
 
 export type InitResult = { itemId: string; path: string; ok: boolean; error?: string }
 
@@ -235,7 +235,7 @@ export async function planInit(
     diff: '',
   })
 
-  return { planId: randomUUID(), ai, workflow, createdAt: Date.now(), items }
+  return { planId: randomUUID(), ai, workflow, createdAt: Date.now(), projectId: config.projectId, items }
 }
 
 function freshConfig(): NoditConfig {
@@ -304,7 +304,7 @@ export async function applyInit(writer: Writer, plan: InitPlan, itemIds: string[
       return results
     }
     const managed = { ...(data.managed as Record<string, unknown> | undefined), ...baselines }
-    const next = JSON.stringify({ ...data, schemaVersion: data.schemaVersion ?? SCHEMA_VERSION, managed }, null, 2) + '\n'
+    const next = JSON.stringify({ ...data, schemaVersion: data.schemaVersion ?? SCHEMA_VERSION, projectId: data.projectId || plan.projectId, managed }, null, 2) + '\n'
     if (cfgBuf && next === cfgBuf.toString('utf8')) {
       results.push({ itemId: CONFIG_FILE, path: CONFIG_FILE, ok: true })
       return results

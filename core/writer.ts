@@ -141,7 +141,7 @@ export class Writer {
   }
 
   /** ids used by every other card document currently on disk (includes files written by AI or humans) */
-  private async idsInUse(excludePath?: string) {
+  private async idsInUse(excludePath: string) {
     const docs = await scanDocs(this.root, this.config)
     return new Map(docs.filter((d) => d.card && d.path !== excludePath).map((d) => [d.card!.id, d.path]))
   }
@@ -215,12 +215,12 @@ export class Writer {
     })
   }
 
-  /** Allocate the next id inside the queue (max on disk + 1) and create the file exclusively. */
+  /** Allocate the next id inside the queue (max on disk + 1, counting files that are not valid cards) and create the file exclusively. */
   createCard(input: NewCard): Promise<ParsedDoc> {
     return this.enqueue(async () => {
       validateNewCard(input)
-      const used = await this.idsInUse()
-      const { id, rel } = newCardPath(input, used.keys(), this.config.paths[input.type])
+      const used = (await scanDocs(this.root, this.config)).flatMap((d) => d.reservedIds ?? [])
+      const { id, rel } = newCardPath(input, used, this.config.paths[input.type])
       const abs = await resolveInScope(this.root, rel, this.cardDirs())
       const { text, doc } = renderNewCard(input, id, rel)
 
