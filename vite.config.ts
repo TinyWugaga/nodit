@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
 import { defineConfig, type Plugin } from 'vite'
@@ -47,6 +48,8 @@ function onlineCsp(): Plugin {
 
 export default defineConfig(({ mode }) => ({
   plugins: [react(), mode === 'online' ? onlineCsp() : noditDevToken()],
+  // worktrees under .claude/ hold their own copies of the tests
+  test: { include: ['tests/**/*.test.ts'] },
   server: {
     port: 5173,
     strictPort: true,

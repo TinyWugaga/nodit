@@ -137,11 +137,12 @@ describe('runAgent', () => {
   })
   it('ends them on timeout too', async () => {
     await fakeClaude(hangs())
-    const failed = expect(run({ timeoutMs: 1500 }).result).rejects.toThrow('已停止')
+    // long enough for both processes to start on a busy machine
+    const failed = expect(run({ timeoutMs: 4000 }).result).rejects.toThrow('已停止')
     const both = await pids()
     await failed
     await until(() => !both.some(alive))
-  })
+  }, 15_000)
 })
 
 describe('parseIdeas', () => {

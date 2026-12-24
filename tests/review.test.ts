@@ -106,7 +106,8 @@ describe('gitBlobHash', () => {
     const shell = execFileSync('sh', ['-c', `(printf 'blob %s\\0' "$(wc -c < "$1" | tr -d ' ')"; cat "$1") | shasum -a 1 | cut -d' ' -f1`, 'sh', file])
       .toString()
       .trim()
-    execFileSync('git', ['init', '-q', '--object-format=sha1', dir])
+    // the variable instead of --object-format: git before 2.29 has no such option and only knows SHA-1
+    execFileSync('git', ['init', '-q', dir], { env: { ...process.env, GIT_DEFAULT_HASH: 'sha1' } })
     const git = execFileSync('git', ['-C', dir, 'hash-object', '--no-filters', 'a.md']).toString().trim()
     expect(gitBlobHash(content)).toBe(shell)
     expect(gitBlobHash(content)).toBe(git)
