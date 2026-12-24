@@ -7,6 +7,15 @@
 ### Added
 
 - Nodit 助手：右下角的電視頭角色，用白話說明專案的目標與功能、匯報進度，並依卡片現況建議該新增或調整什麼。內容由已存檔的卡片算出，線上版也能用。本機版另外可以按「請 AI 幫我想」，由 Nodit 在背景執行你電腦上的 `claude`，讀專案後提出建議；只有按下才會執行並消耗額度，AI 只能讀檔。也可以寫下想法，複製成 `/nodit-flow` 指令貼到 Claude Code。設計見 [decision 0013](docs/decisions/0013-assistant.md)。
+- 「請 AI 評估」：在 Inspector 的 Reviews 區塊按一下，Nodit 會用你電腦上的 `claude` 評估這張卡片，並寫成 `docs/reviews/` 裡的 review。AI 只能讀專案檔案，檔案由 Nodit 驗證後寫入。評估可以取消，重新整理頁面後仍看得到進度，每個專案同時最多兩個。還沒打開過的結果會標示「尚未審閱」。找不到 `claude` 時，按鈕改成複製 `/nodit-review` 指令。設計見 [decision 0010](docs/decisions/0010-review-from-card.md)。
+
+### Changed
+
+- 點擊 review、卡片內文與 Architecture 頁的外部連結時，會先顯示完整網址，確認後才開啟。這些內容可能由 AI 撰寫，網址可能夾帶專案資料。
+
+### Fixed
+
+- 關閉 Nodit 時，會先等進行中的寫入完成；取消或關閉時，也會等 `claude` 的所有行程真的結束。
 
 ## [0.7.0] - 2026-12-24
 
