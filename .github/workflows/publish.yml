@@ -1,35 +1,52 @@
 name: Publish to npm
 
-# A pushed tag v<semver> publishes that version. The tag must equal package.json's version
-# and point at a commit on main; scripts/release-tag.ts enforces the rest.
+# Every push to main compares package.json's version with npm and the repo's tags, and publishes when it is new.
+# Merging a PR that bumps the version is therefore the release. scripts/release.ts makes the decision.
+# npm's trusted publisher is bound to this file name: renaming the file breaks publishing.
 on:
   push:
-    tags:
-      - 'v[0-9]+.[0-9]+.[0-9]+'
-      - 'v[0-9]+.[0-9]+.[0-9]+-*'
+    branches: [main]
 
 permissions:
   contents: read
-  id-token: write # npm trusted publishing (OIDC); no npm token is stored in GitHub
 
 concurrency:
   group: npm-publish
   cancel-in-progress: false
 
 jobs:
-  publish:
+  plan:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      action: ${{ steps.plan.outputs.action }}
+      version: ${{ steps.plan.outputs.version }}
+      commit: ${{ steps.plan.outputs.commit }}
+      dist-tag: ${{ steps.plan.outputs.distTag }}
     steps:
       - uses: actions/checkout@v6
         with:
-          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci
+      - id: plan
+        run: npx tsx scripts/release.ts
 
-      - name: Require the tagged commit to be on main
-        run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::$GITHUB_REF_NAME 指向的 commit 不在 main 上"
-            exit 1
-          fi
+  publish:
+    needs: plan
+    if: needs.plan.outputs.action == 'publish'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing (OIDC); no npm token is stored in GitHub
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
 
       - uses: actions/setup-node@v6
         with:
@@ -41,15 +58,30 @@ jobs:
       - run: npm install -g npm@12.2.1
 
       - run: npm ci
-
-      - name: Check tag against package.json and npm
-        id: release
-        run: npx tsx scripts/release-tag.ts "$GITHUB_REF_NAME"
-
       - run: npm run typecheck
       - run: npm test
 
       # prepack runs the full build
       - run: npm publish --access public --tag "$DIST_TAG"
         env:
-          DIST_TAG: ${{ steps.release.outputs.dist-tag }}
+          DIST_TAG: ${{ needs.plan.outputs.dist-tag }}
+
+  # Runs last, so an existing tag means the release is complete. It runs no repository code because it can write.
+  tag:
+    needs: [plan, publish]
+    if: ${{ !cancelled() && (needs.plan.outputs.action == 'tag' || needs.publish.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Create the annotated release tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.plan.outputs.version }}
+          COMMIT: ${{ needs.plan.outputs.commit }}
+        run: |
+          set -euo pipefail
+          sha=$(gh api "repos/$GITHUB_REPOSITORY/git/tags" -f tag="v$VERSION" -f message="Release $VERSION" \
+            -f object="$COMMIT" -f type=commit --jq .sha)
+          gh api "repos/$GITHUB_REPOSITORY/git/refs" -f ref="refs/tags/v$VERSION" -f sha="$sha" --jq .ref

@@ -31,6 +31,8 @@
 
 ## 自動發佈（2026-10-23）
 
+> 觸發方式已由下方「[merge 即發佈](#merge-即發佈2026-12-25)」取代，驗證方式、dist-tag 與 npm 版本的規則不變。
+
 推送 `v<semver>` tag 時，`.github/workflows/publish.yml` 會發佈對應的版本。
 
 - **驗證方式**：npm trusted publishing（GitHub OIDC），不使用長期 token。依 [npm 官方文件](https://docs.npmjs.com/trusted-publishers)（2026-10-23 查閱）：
@@ -58,6 +60,25 @@
   - workflow：`.github/workflows/publish.yml`
   - builder：GitHub-hosted runner
 - 從 registry 安裝後，`npm audit signatures` 顯示簽章與 attestation 都驗證通過。
+
+## merge 即發佈（2026-12-25）
+
+升版 PR merge 進 `main` 就自動發佈，不再手動推 tag。
+
+- **原因**：Claude Code 的雲端 session 不能推 tag，它的 git proxy 只接受 branch（[官方文件](https://code.claude.com/docs/en/cloud-environments.md)，2026-12-25 查閱）。每次發佈都要有一台能推 tag 的電腦連線。升版 PR 本來就要經過審查，手動打 tag 沒有多檢查到什麼。
+- **觸發**：`publish.yml` 改成在 `main` 更新時執行，由 `scripts/release.ts`（原 `release-tag.ts`）依目前狀態決定動作：
+
+  | tag `v<版本號>` | npm 上的版本 | 動作 |
+  | --- | --- | --- |
+  | 已存在 | 不檢查 | 無 |
+  | 不存在 | 已存在 | 只補 tag，指向 npm 記錄的 `gitHead` |
+  | 不存在 | 不存在 | 檢查、發佈，再建立 tag |
+
+- **tag 最後才建立**：tag 存在就代表發佈完成，中途失敗可以直接重跑。
+- **權限分開**：發佈的 job 只有 `id-token: write`，建立 tag 的 job 只有 `contents: write`，而且後者不執行 repo 裡的程式碼。
+- **推送 tag 不再觸發發佈**。版本號仍以 `package.json` 為準。
+- **代價**：merge 升版 PR 就會發佈，npm 不允許用同一個版本號重發，所以 merge 前要確認 CHANGELOG 與版本號。
+- npm 的 trusted publisher 綁定檔名 `publish.yml`，不能改檔名。
 
 ## 尚未處理
 
