@@ -93,6 +93,10 @@ type State = {
   /** status applies to the whole review, every target included */
   setReviewStatus: (docKey: string, status: string) => Promise<boolean>
 
+  /** external address waiting for the user's confirmation */
+  leaving: string | null
+  setLeaving: (url: string | null) => void
+
   initOpen: boolean
   setInitOpen: (open: boolean) => void
 
@@ -659,6 +663,9 @@ export const useProject = create<State>()(
           } else toast(result.reason === 'invalid' ? (result.diagnostics ?? []).map((d) => d.message).join('；') || result.message : result.message)
           return false
         },
+
+        leaving: null,
+        setLeaving: (leaving) => set({ leaving }),
 
         view: 'graph',
         setView: (view) => set({ view }),

@@ -3,6 +3,7 @@ import DOMPurify from 'dompurify'
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { renderMarkdown } from '../architecture/render'
+import { followLink } from '../links'
 import { REVIEW_STATUS_LABEL, TARGET_STATE_LABEL } from '../presentation'
 import { countFindings, isValidReview } from '../reviews'
 import { useProject } from '../store'
@@ -71,17 +72,11 @@ export function ReviewViewer() {
     }
   }
 
-  const onBodyClick = (e: MouseEvent<HTMLElement>) => {
-    const a = (e.target as HTMLElement).closest('a')
-    if (!a) return
-    e.preventDefault()
-    const card = a.getAttribute('data-card')
-    const href = a.getAttribute('href') ?? ''
-    if (card) {
+  const onLink = (e: MouseEvent<HTMLElement>) =>
+    followLink(e, (card) => {
       close()
       focusCard(card)
-    } else if (/^https?:/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
-  }
+    })
 
   const setStatus = async (status: string) => {
     setBusy(true)
@@ -173,7 +168,7 @@ export function ReviewViewer() {
             </ul>
 
             <div className="review-viewer__body">
-              {html ? <div className="prose" onClick={onBodyClick} dangerouslySetInnerHTML={{ __html: html }} /> : <p className="ins-empty">沒有正文</p>}
+              {html ? <div className="prose" onClick={onLink} onAuxClick={onLink} dangerouslySetInnerHTML={{ __html: html }} /> : <p className="ins-empty">沒有正文</p>}
             </div>
 
             <footer className="modal__foot">

@@ -2362,6 +2362,35 @@ button.link-row:hover {
   margin-right: auto;
 }
 
+.leave {
+  margin: auto;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+}
+.leave:not([open]) {
+  display: none;
+}
+.leave::backdrop {
+  background: rgb(0 0 0 / 0.45);
+}
+.leave__title {
+  margin: 0;
+  font-family: var(--font-head);
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.leave__url {
+  max-height: 30vh;
+  margin: 0;
+  padding: var(--sp-sm);
+  overflow-y: auto;
+  background: var(--lowest);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
 .raw-editor {
   flex: 1;
   min-height: 0;

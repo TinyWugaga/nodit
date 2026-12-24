@@ -12,6 +12,7 @@ import { TokenForm } from './components/RepoPicker'
 import { readToken } from './data/githubClient'
 import { isTyping, useFocusNode } from './hooks'
 import { Inspector } from './components/Inspector'
+import { LeaveDialog } from './components/LeaveDialog'
 import { ReviewViewer } from './components/ReviewViewer'
 import { Sidebar } from './components/Sidebar'
 import { Toolbar } from './components/Toolbar'
@@ -211,6 +212,7 @@ export default function App() {
       <SwitchedAway />
       <HelpPanel />
       <LinkMarkers />
+      <LeaveDialog />
     </ReactFlowProvider>
   )
 }

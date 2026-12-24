@@ -4,6 +4,7 @@ import { useEffect, useMemo, useState, type MouseEvent, type ReactNode } from 'r
 import { useShallow } from 'zustand/react/shallow'
 import { CARD_KINDS, inferLinkKind, LINK_SCHEMA, shouldReverse, SUPERSEDED_STATUS, type LinkKind } from '../../core/domain'
 import { renderMarkdown } from '../architecture/render'
+import { followLink } from '../links'
 import type { DraftView } from '../data/drafts'
 import { SECTION_PREFIX } from '../data/httpClient'
 import { CARD_W, useAddCard, useFocusNode } from '../hooks'
@@ -64,15 +65,7 @@ function SectionText({ d, name, label, value, placeholder }: { d: CardData; name
   const state = d.sectionStates[name] ?? 'missing'
   const locked = state !== 'ok'
 
-  const onClick = (e: MouseEvent<HTMLElement>) => {
-    const a = (e.target as HTMLElement).closest('a')
-    if (!a) return
-    e.preventDefault()
-    const card = a.getAttribute('data-card')
-    const href = a.getAttribute('href') ?? ''
-    if (card) focusCard(card)
-    else if (/^https?:/i.test(href)) window.open(href, '_blank', 'noopener,noreferrer')
-  }
+  const onLink = (e: MouseEvent<HTMLElement>) => followLink(e, focusCard)
 
   return (
     <Section
@@ -86,7 +79,7 @@ function SectionText({ d, name, label, value, placeholder }: { d: CardData; name
       }
     >
       {html ? (
-        <div className="md-preview prose" onClick={onClick} dangerouslySetInnerHTML={{ __html: html }} />
+        <div className="md-preview prose" onClick={onLink} onAuxClick={onLink} dangerouslySetInnerHTML={{ __html: html }} />
       ) : (
         <p className="md-preview md-preview--empty">
           {state === 'duplicate'
