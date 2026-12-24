@@ -200,9 +200,10 @@ flowchart LR
 - [x] 在一個範例專案用 Claude Code 執行 `/nodit-flow` 加一個小功能，結束後 `docs/` 內有：一份含 `## Summary`、`## Options`、`## Risks` 的 ADR，一份 `implemented` 的 Spec，至少兩張 `done` 且有 `## Log` 的 Task。（2026-12-21 以 `claude -p --continue` 實測，使用者步驟由代理回答：選 `feature`，沿用既有 ADR、跳過步驟 2，產出 `implemented` 的 SPEC-001 與 4 張 `done` 且有 `## Log` 的 Task，提交在新分支。ADR 是事先放入的，同樣格式的 ADR 已由 `decision` playbook 實測產出。）
 - [x] 上一條產出的卡片在 Nodit UI 正常顯示，沒有新的診斷錯誤。（以 `core/snapshot.ts` 的 `scanProject` 掃描範例專案：卡片、跨文件與 layout 診斷皆為 0。）
 - [x] 用 Claude Code 執行 `/nodit-flow` 只討論一個技術選擇，結束後只多出 `accepted` 或 `proposed` 的 ADR，沒有新的 Spec、Task 或程式碼變更（2026-12-21 Tiny 本機實測：選 `decision` playbook，產出一份 accepted ADR 與 `docs/DEVELOPER.md`，沒有 Spec、Task 或程式碼）。
-- [ ] 空資料夾執行建置後的 `nodit init --yes`，會安裝 `nodit-code-review/SKILL.md`、`nodit-flow/references/project-conventions.md` 與 `ui-spec.md`；再執行一次全部是 `skip`。
-- [ ] skill 裡引用的檔案路徑與 skill 名稱，在安裝後的 `.claude/skills/` 都存在（`tests/workflow-references.test.ts`）。
-- [ ] 用 Claude Code 對含明顯問題的 diff 執行 `nodit-code-review`：產出的 review 以對應的 Spec 為 `target`，正文有 commit 範圍與分級的 finding，在 Nodit 沒有診斷錯誤，過程中沒有修改程式碼。
-- [ ] 同一個專案沒有對應卡片時，結果只寫在回覆裡，沒有新增 review 檔。
+- [x] 空資料夾執行建置後的 `nodit init --yes`，會安裝 `nodit-code-review/SKILL.md`、`nodit-flow/references/project-conventions.md` 與 `ui-spec.md`；再執行一次全部是 `skip`。（2026-12-24 以建置後的 `bin/nodit.mjs` 實測。）
+- [x] skill 裡引用的檔案路徑與 skill 名稱，在安裝後的 `.claude/skills/` 都存在（`tests/workflow-references.test.ts`）。
+- [x] 用 Claude Code 對含明顯問題的 diff 執行 `nodit-code-review`：產出的 review 以對應的 Spec 為 `target`，正文有 commit 範圍與分級的 finding，在 Nodit 沒有診斷錯誤，過程中沒有修改程式碼。（2026-12-24 以 `claude -p` 實測：找到 3 條 P0、3 條 P1、1 條 P2，`scanProject` 沒有診斷。）
+- [x] 同一個專案沒有對應卡片時，結果只寫在回覆裡，沒有新增 review 檔。（2026-12-24 以 `claude -p` 實測。）
 - [ ] 執行 `/nodit-flow` 加一個有畫面的功能：Spec 的 `## Design` 有 `ui-spec.md` 的五項；含 👤 條件時，結束後 Spec 是 `approved` 並有 `## Manual Checks`；使用者確認後才改為 `implemented`。
+- [x] 使用者在對話裡指定要修的 finding，會改程式碼、重跑驗證後才勾選；新對話只說「處理 review」時，不會修改程式碼，會列出來請使用者確認。（2026-12-24 以 `claude -p` 實測兩種情況。）
 - [ ] 執行 `/nodit-flow` 時，審查找到的 P0 會直接改程式碼、重跑驗證，之後才勾選。
