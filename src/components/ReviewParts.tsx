@@ -3,7 +3,7 @@ import { useShallow } from 'zustand/react/shallow'
 import type { ClientReview } from '../../core/protocol'
 import { useReviewsFor } from '../hooks'
 import { REVIEW_STATUS_LABEL, TARGET_STATE_LABEL, VERDICT_META } from '../presentation'
-import { countFindings, isValidReview, summarizeForCard, targetState } from '../reviews'
+import { countFindings, isValidReview, reviewKey, summarizeForCard, targetState } from '../reviews'
 import { useProject } from '../store'
 
 /** Neutral "格式錯誤" for invalid reviews: their verdict may not be a known value. */
@@ -43,6 +43,7 @@ export function ReviewBadge({ cardId }: { cardId: string }) {
 export function ReviewList({ cardId }: { cardId: string }) {
   const reviews = useReviewsFor(cardId)
   const setOpenReview = useProject((s) => s.setOpenReview)
+  const { projectId, aiReviews } = useProject(useShallow((s) => ({ projectId: s.meta?.projectId, aiReviews: s.aiReviews })))
   if (!reviews.length) return <p className="ins-empty">尚無 review。請 AI 評估這張卡片後，結果會出現在這裡。</p>
   return (
     <div className="review-list">
@@ -71,6 +72,7 @@ export function ReviewList({ cardId }: { cardId: string }) {
                 </span>
               )}
             </span>
+            {aiReviews[reviewKey(projectId, r.path)] === 'new' && <span className="review-row__new">尚未審閱，commit 前先讀過</span>}
           </button>
         )
       })}

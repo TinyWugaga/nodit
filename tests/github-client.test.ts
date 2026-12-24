@@ -28,6 +28,7 @@ function handlers(): SubscribeHandlers & { log: string[] } {
     status: (s) => log.push(s),
     compromised: () => log.push('compromised'),
     ideas: () => log.push('ideas'),
+    reviewJobs: () => log.push('reviewJobs'),
   }
 }
 

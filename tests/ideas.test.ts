@@ -1,67 +1,27 @@
 import { spawn } from 'node:child_process'
-import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import type { Envelope, IdeasState } from '../core/protocol'
-import { agentArgs, agentAvailable, runAgent } from '../server/agent'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentArgs, agentVersion, runAgent } from '../server/agent'
 import { IDEAS_SCHEMA, ideasPrompt, parseIdeas } from '../server/ideas'
 import { start, type RunningServer } from '../server/server'
+import { alive, copyDemo, fakeClaude as fake, hangs as hang, openTab, prints, readPids, sender, until } from './helpers/agent'
 
-const DEMO = path.resolve(__dirname, '../examples/demo')
 const IDEA = { kind: 'add', title: '到期提醒', benefit: '不會錯過期限。', effort: 'small', cards: ['T-003', 'T-999'], recommended: true }
 const ENVELOPE = { is_error: false, structured_output: { ideas: [IDEA] }, total_cost_usd: 0.12, permission_denials: [{}] }
+
+// each test starts real processes, which can take seconds on a busy machine
+vi.setConfig({ testTimeout: 15_000 })
 
 let base: string
 let root: string
 let bin: string
 let srv: RunningServer | undefined
 
-/** Stands in for the `claude` CLI: `--version` works, any other call runs `body`. */
-async function fakeClaude(body: string) {
-  await writeFile(
-    bin,
-    `#!${process.execPath}
-const { spawn } = require('node:child_process')
-const fs = require('node:fs')
-if (process.argv.includes('--version')) { console.log('0.0.0'); process.exit(0) }
-${body}
-`,
-  )
-  await chmod(bin, 0o755)
-}
-
-const prints = (value: unknown) => `console.log(${JSON.stringify(JSON.stringify(value))})`
-/** hangs together with a child that ignores SIGTERM, and records both pids */
-const hangs = () => `
-const child = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); setInterval(() => {}, 1000); process.stdout.write('up')"], { stdio: ['ignore', 'pipe', 'ignore'] })
-child.stdout.once('data', () => fs.writeFileSync(${JSON.stringify(path.join(base, 'pids'))}, process.pid + ' ' + child.pid))
-setInterval(() => {}, 1000)`
-
-const alive = (pid: number) => {
-  try {
-    process.kill(pid, 0)
-    return true
-  } catch {
-    return false
-  }
-}
-
-async function until<T>(probe: () => Promise<T | undefined | false> | T | undefined | false, ms = 8000): Promise<T> {
-  const end = Date.now() + ms
-  for (;;) {
-    const v = await probe()
-    if (v) return v
-    if (Date.now() > end) throw new Error('timed out')
-    await new Promise((r) => setTimeout(r, 20))
-  }
-}
-
-const pids = () =>
-  until(async () => {
-    const text = await readFile(path.join(base, 'pids'), 'utf8').catch(() => '')
-    return text.includes(' ') && text.split(' ').map(Number)
-  })
+const fakeClaude = (body: string) => fake(bin, body)
+const hangs = () => hang(path.join(base, 'pids'))
+const pids = () => readPids(path.join(base, 'pids'))
 
 beforeEach(async () => {
   base = await realpath(await mkdtemp(path.join(tmpdir(), 'nodit-ideas-')))
@@ -124,7 +84,7 @@ describe('runAgent', () => {
   })
   it('fails when the CLI is missing', async () => {
     await expect(run().result).rejects.toThrow('無法啟動 claude')
-    expect(await agentAvailable(bin)).toBe(false)
+    expect(await agentVersion(bin)).toBeNull()
   })
   it('ends the main process and its children on cancel', async () => {
     await fakeClaude(hangs())
@@ -137,11 +97,12 @@ describe('runAgent', () => {
   })
   it('ends them on timeout too', async () => {
     await fakeClaude(hangs())
-    const failed = expect(run({ timeoutMs: 1500 }).result).rejects.toThrow('已停止')
+    // long enough for both processes to start on a busy machine
+    const failed = expect(run({ timeoutMs: 4000 }).result).rejects.toThrow('已停止')
     const both = await pids()
     await failed
     await until(() => !both.some(alive))
-  })
+  }, 15_000)
 })
 
 describe('parseIdeas', () => {
@@ -172,52 +133,23 @@ describe('parseIdeas', () => {
 })
 
 describe('assistant ideas API', () => {
-  const origin = () => `http://127.0.0.1:${srv!.port}`
-  const send = (method: string, url: string, body?: unknown, headers = {}) =>
-    fetch(`${origin()}${url}`, {
-      method,
-      headers: { 'Content-Type': 'application/json', Origin: origin(), 'X-Nodit-Token': srv!.owner.token, 'X-Nodit-Session': srv!.project.sessionId, ...headers },
-      body: body === undefined ? undefined : JSON.stringify(body),
-    })
+  const send = (...args: Parameters<ReturnType<typeof sender>>) => sender(srv!)(...args)
   const ideas = (method: string, headers = {}) => send(method, '/api/assistant/ideas', undefined, headers)
 
-  type Update = { event: string; data: Envelope<{ ideas: IdeasState }> }
-  let tabs: (() => Promise<void>)[] = []
+  const tabs: (() => Promise<void>)[] = []
   afterEach(async () => {
-    for (const close of tabs) await close()
-    tabs = []
+    for (const close of tabs.splice(0)) await close()
   })
-
-  /** One tab's event stream; `next` waits for the first update that passes, `hello` included. */
-  async function tab() {
-    const ctrl = new AbortController()
-    const reader = (await fetch(`${origin()}/api/events`, { signal: ctrl.signal })).body!.getReader()
-    const seen: Update[] = []
-    const pump = (async () => {
-      let buf = ''
-      const decoder = new TextDecoder()
-      for (let r = await reader.read(); !r.done; r = await reader.read()) {
-        buf += decoder.decode(r.value, { stream: true })
-        for (let i = buf.indexOf('\n\n'); i >= 0; i = buf.indexOf('\n\n')) {
-          const frame = buf.slice(0, i)
-          buf = buf.slice(i + 2)
-          const event = /^event: (.*)$/m.exec(frame)?.[1]
-          if (event === 'hello' || event === 'ideas-job') seen.push({ event, data: JSON.parse(/^data: (.*)$/m.exec(frame)![1]) })
-        }
-      }
-    })().catch(() => {})
-    tabs.push(async () => {
-      ctrl.abort()
-      await pump
-    })
-    const next = async (pass: (s: IdeasState) => unknown) => (await until(() => seen.find((u) => pass(u.data.ideas)))).data.ideas
-    return { next, hello: () => next(() => true) }
+  const tab = async () => {
+    const t = await openTab(srv!.port, 'ideas-job', 'ideas')
+    tabs.push(t.close)
+    return t
   }
   const hello = async () => (await tab()).hello()
   const finished = async (t: Awaited<ReturnType<typeof tab>>) => (await t.next((s) => s.job && s.job.status !== 'running')).job!
 
   async function serve(body: string) {
-    await cp(DEMO, root, { recursive: true, filter: (src) => !/[\\/]\.nodit[\\/](writer\.lock|owner\.json|token)/.test(src) })
+    await copyDemo(root)
     await fakeClaude(body)
     srv = await start({ root, port: 0, browseRoot: base, agent: { bin, killGraceMs: 200 } })
     const t = await tab()
@@ -263,7 +195,7 @@ describe('assistant ideas API', () => {
   })
 
   it('refuses to start without the CLI', async () => {
-    await cp(DEMO, root, { recursive: true, filter: (src) => !/[\\/]\.nodit[\\/](writer\.lock|owner\.json|token)/.test(src) })
+    await copyDemo(root)
     srv = await start({ root, port: 0 })
     expect(await hello()).toEqual({ available: false, job: null })
     const res = await ideas('POST')
@@ -274,7 +206,7 @@ describe('assistant ideas API', () => {
   it('stops the job when the project is switched, and the new project starts clean', async () => {
     await serve(hangs())
     const other = path.join(base, 'beta')
-    await cp(DEMO, other, { recursive: true, filter: (src) => !/[\\/]\.nodit[\\/](writer\.lock|owner\.json|token)/.test(src) })
+    await copyDemo(other)
     await ideas('POST')
     const both = await pids()
     expect((await send('POST', '/api/project/switch', { path: other })).status).toBe(200)
@@ -292,7 +224,7 @@ describe('assistant ideas API', () => {
   })
 
   it.each(['SIGHUP', 'SIGTERM'] as const)('stops the job when the CLI gets %s', async (sig) => {
-    await cp(DEMO, root, { recursive: true, filter: (src) => !/[\\/]\.nodit[\\/](writer\.lock|owner\.json|token)/.test(src) })
+    await copyDemo(root)
     await fakeClaude(hangs())
     const repo = path.resolve(__dirname, '..')
     const cli = spawn(process.execPath, ['--import', 'tsx', path.join(repo, 'server/cli.ts'), root, '--port', '0'], {

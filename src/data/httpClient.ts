@@ -150,16 +150,19 @@ export class HttpProjectClient implements ProjectClient {
     return this.failure(r)
   }
 
-  private async ideas(method: string): Promise<Failure | null> {
-    const r = await this.send(method, '/api/assistant/ideas')
+  /** Starts or cancels an AI job; `null` means the server took the request. */
+  private async job(method: string, url: string, body?: unknown): Promise<Failure | null> {
+    const r = await this.send(method, url, body)
     if (r.status === 202) return null
     // a 409 here is not about a file, unlike everywhere else
     if (r.status === 409) return { ok: false, reason: 'conflict', message: r.body.error }
     return this.failure(r)
   }
 
-  startIdeas = () => this.ideas('POST')
-  cancelIdeas = () => this.ideas('DELETE')
+  startIdeas = () => this.job('POST', '/api/assistant/ideas')
+  cancelIdeas = () => this.job('DELETE', '/api/assistant/ideas')
+  startReview = (target: string) => this.job('POST', '/api/reviews/jobs', { target })
+  cancelReview = (jobId: string) => this.job('DELETE', `/api/reviews/jobs/${jobId}`)
 
   async listDir(path: string | null): Promise<DirListing> {
     const r = await this.send('GET', `/api/fs/list${path ? `?path=${encodeURIComponent(path)}` : ''}`)
@@ -211,7 +214,9 @@ export class HttpProjectClient implements ProjectClient {
         const data = JSON.parse((e as MessageEvent).data)
         h.hello(data)
         h.ideas(data)
+        h.reviewJobs(data)
       })
+      es.addEventListener('review-job', (e) => h.reviewJobs(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('ideas-job', (e) => h.ideas(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('snapshot-changed', (e) => h.changed(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('project-switched', (e) => h.switched(JSON.parse((e as MessageEvent).data)))

@@ -3,6 +3,7 @@ import { ChevronRight, File, FileText, Folder, FolderOpen, Rocket } from 'lucide
 import { useEffect, useMemo, useRef, useState, type MouseEvent } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Frame, Rule } from '../components/Frame'
+import { followLink } from '../links'
 import { client, useProject } from '../store'
 import { renderMarkdown, sanitizeSvg, TREE_LANG, type TreeNode } from './render'
 
@@ -99,25 +100,16 @@ export function ArchitecturePage() {
     }
   }, [rendered, theme, tab])
 
-  const onClick = (e: MouseEvent<HTMLElement>) => {
-    const a = (e.target as HTMLElement).closest('a')
-    if (!a) return
-    const card = a.getAttribute('data-card')
-    const href = a.getAttribute('href') ?? ''
-    if (card) {
-      e.preventDefault()
-      focusCard(card)
-    } else if (a.getAttribute('data-tab') === 'structure') {
-      e.preventDefault()
-      setTab('structure')
-    } else if (href.startsWith('#')) {
-      e.preventDefault()
-      body.current?.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
-    } else if (/^https?:/i.test(href)) {
-      e.preventDefault()
-      window.open(href, '_blank', 'noopener,noreferrer')
-    }
-  }
+  const onLink = (e: MouseEvent<HTMLElement>) =>
+    followLink(e, focusCard, (a, href) => {
+      if (a.getAttribute('data-tab') === 'structure') {
+        e.preventDefault()
+        setTab('structure')
+      } else if (href.startsWith('#')) {
+        e.preventDefault()
+        body.current?.querySelector(`[id="${CSS.escape(href.slice(1))}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+      }
+    })
 
   const jump = (id: string) => body.current?.querySelector(`[id="${CSS.escape(id)}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   const trees = rendered?.trees ?? []
@@ -200,10 +192,10 @@ export function ArchitecturePage() {
           </div>
         )}
         {rendered && tab === 'contents' && (
-          <div ref={body} className="arch__body prose" onClick={onClick} dangerouslySetInnerHTML={{ __html: rendered.html }} />
+          <div ref={body} className="arch__body prose" onClick={onLink} onAuxClick={onLink} dangerouslySetInnerHTML={{ __html: rendered.html }} />
         )}
         {rendered && tab === 'structure' && (
-          <div ref={body} className="arch__body prose" onClick={onClick}>
+          <div ref={body} className="arch__body prose" onClick={onLink} onAuxClick={onLink}>
             {trees.length ? (
               roots.map((n, i) => (
                 <ul key={`${n.name}-${i}`} id={`tree-${i}`} className="tree" role="tree">

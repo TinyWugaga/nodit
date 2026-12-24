@@ -2,7 +2,7 @@ import { randomBytes } from 'node:crypto'
 import { mkdir, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import type { NoditConfig } from './projectConfig'
-import { CARD_KINDS, type CardKind } from './domain'
+import { CARD_KINDS, kindOfId, type CardKind } from './domain'
 import {
   applyDocPatch,
   applyLinkChange,
@@ -25,9 +25,11 @@ import { parseDoc, revisionOf, sha1, type ParsedDoc } from './parse'
 import type { ClientReview, Diagnostic } from './protocol'
 import { parseReview } from './review'
 import { scanDocs, TMP_MARK } from './scan'
-import { resolveInScope } from './scope'
+import { resolveInScope, ScopeError } from './scope'
 
 export { ConflictError, slugify, ValidationError, type DocPatch, type LinkChange, type NewCard } from './mutate'
+
+const REVIEW_NAME_ATTEMPTS = 5
 
 export type InitOps = {
   read: (rel: string) => Promise<Buffer | null>
@@ -181,6 +183,33 @@ export class Writer {
       if (!result) return { review: current, changed: false }
       await this.atomicWrite(abs, result.text)
       return { review: result.review, changed: true }
+    })
+  }
+
+  /**
+   * Create a review file for one card. `text` is the whole file and must parse cleanly before
+   * anything is written; the name never contains text from a request beyond a known card id.
+   */
+  createReview(target: string, reviewer: 'claude', date: string, text: string): Promise<ClientReview> {
+    return this.enqueue(async () => {
+      if (!kindOfId(target)) throw new ScopeError(`不是卡片 ID：${target}`)
+      const buf = Buffer.from(text, 'utf8')
+      for (let attempt = 1; ; attempt++) {
+        const rel = `${this.config.paths.review}/${date}-${target}-${reviewer}-${randomBytes(3).toString('hex')}.md`
+        const abs = await resolveInScope(this.root, rel, [this.config.paths.review])
+        const review = parseReview(rel, buf)
+        const errors = review.diagnostics.filter((d) => d.level === 'error')
+        if (errors.length) throw new ValidationError(errors)
+        await mkdir(path.dirname(abs), { recursive: true })
+        await resolveInScope(this.root, rel, [this.config.paths.review])
+        this.owner.assertWritable()
+        try {
+          await writeFile(abs, buf, { flag: 'wx' })
+          return review
+        } catch (err) {
+          if ((err as NodeJS.ErrnoException).code !== 'EEXIST' || attempt === REVIEW_NAME_ATTEMPTS) throw err
+        }
+      }
     })
   }
 

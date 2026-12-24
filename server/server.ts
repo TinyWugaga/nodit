@@ -4,18 +4,20 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import os from 'node:os'
 import path from 'node:path'
 import { acquireOwner, CompromisedError, LockBusyError, type Owner } from '../core/owner'
-import { CARD_KINDS } from '../core/domain'
+import { CARD_KINDS, kindOfId } from '../core/domain'
 import { ImportError, runImport } from '../core/import'
 import { applyInit, initPaths, planInit, publicPlan, scopedRead, type InitPlan } from '../core/init'
-import { revisionOf, toClientDoc, type ParsedDoc } from '../core/parse'
+import { parseDoc, revisionOf, toClientDoc, type ParsedDoc } from '../core/parse'
 import type { FieldPatch } from '../core/protocol'
+import { renderReviewPrompt } from '../core/templates'
 import { resolveInScope, ScopeError } from '../core/scope'
 import { ConflictError, ValidationError, Writer, type DocPatch, type LinkChange, type NewCard } from '../core/writer'
-import { agentAvailable } from './agent'
+import { agentVersion, type AgentInfo } from './agent'
 import { CSP } from './csp'
 import { EventHub } from './events'
-import { ideasPrompt, IdeasRunner, type AgentInfo } from './ideas'
+import { ideasPrompt, IdeasRunner } from './ideas'
 import { ProjectService } from './project'
+import { ReviewJobs } from './reviewJobs'
 
 export type ServerOptions = {
   root: string
@@ -26,7 +28,7 @@ export type ServerOptions = {
   browseRoot?: string
   /** recently opened projects; omitted means the list is neither read nor written */
   recentFile?: string
-  /** `claude` CLI the assistant may run; omitted means the assistant offers no AI */
+  /** `claude` CLI for the assistant and card reviews; omitted means neither offers AI */
   agent?: { bin: string; timeoutMs?: number; killGraceMs?: number }
 }
 
@@ -46,6 +48,7 @@ type ProjectContext = {
   writer: Writer
   hub: EventHub
   ideas: IdeasRunner
+  reviews: ReviewJobs
   plans: Map<string, InitPlan>
   /** set once a switch starts; new writes are refused from then on */
   closing: boolean
@@ -141,13 +144,37 @@ async function openContext(root: string, agent: AgentInfo): Promise<ProjectConte
     },
     () => hub.ideasChanged(),
   )
-  const hub = new EventHub(project, () => ideas.state())
+  const reviews = new ReviewJobs(
+    agent,
+    {
+      root,
+      enter: () => {
+        if (ctx.closing) return false
+        ctx.inflight++
+        return true
+      },
+      leave: () => leave(ctx),
+      write: async (target, date, text) => project.applyReviewWritten(await writer.createReview(target, 'claude', date, text)),
+    },
+    () => hub.reviewJobsChanged(),
+  )
+  const hub = new EventHub(
+    project,
+    () => ideas.state(),
+    () => reviews.state(),
+  )
   owner.onCompromised((err) => hub.broadcast('writer-compromised', project.envelope({ message: err.message })))
-  return { root, project, owner, writer, hub, ideas, plans: new Map(), closing: false, inflight: 0, drained: [] }
+  const ctx: ProjectContext = { root, project, owner, writer, hub, ideas, reviews, plans: new Map(), closing: false, inflight: 0, drained: [] }
+  return ctx
+}
+
+/** Ends every running agent and waits until its processes are gone. Call `drain` first: it lets reviews being written finish. */
+async function stopAgents(ctx: ProjectContext) {
+  await Promise.all([ctx.ideas.close(), ctx.reviews.close()])
 }
 
 async function closeContext(ctx: ProjectContext) {
-  await ctx.ideas.close()
+  await stopAgents(ctx)
   ctx.hub.close()
   await ctx.project.stop()
   await ctx.owner.release()
@@ -407,6 +434,20 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
       return json(res, 202, project.envelope({ ideas: ideas.state() }))
     }
 
+    if (p === '/api/reviews/jobs') {
+      if (method !== 'POST') throw new HttpError(405, 'method not allowed')
+      return startReview(ctx, req, res)
+    }
+    const rj = /^\/api\/reviews\/jobs\/([0-9a-f-]{36})$/.exec(p)
+    if (rj) {
+      if (method !== 'DELETE') throw new HttpError(405, 'method not allowed')
+      const outcome = ctx.reviews.cancel(rj[1])
+      if (outcome === 'unknown') throw new HttpError(404, '找不到這次評估')
+      if (outcome === 'writing') throw new HttpError(409, '評估結果正在寫入，不能取消', { code: 'review-writing' })
+      if (outcome === 'ended') throw new HttpError(409, '這次評估已經結束', { code: 'review-ended' })
+      return json(res, 202, project.envelope({ jobId: rj[1] }))
+    }
+
     const rv = /^\/api\/reviews\/([a-f0-9]{12})$/.exec(p)
     if (rv) return patchReview(project, writer, rv[1], method, req, res)
 
@@ -459,6 +500,27 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     const result = await job
     const canonical = result.changed ? await project.applyWritten(result.doc) : (project.getDoc(docKey) ?? result.doc)
     return json(res, 200, project.envelope({ doc: toClientDoc(canonical) }))
+  }
+
+  /** POST a card id: fingerprint the file as it is now, then let the agent read it in the background. */
+  async function startReview(ctx: ProjectContext, req: IncomingMessage, res: ServerResponse) {
+    const { root, project, reviews } = ctx
+    const { target } = (await readBody(req)) as { target?: unknown }
+    if (typeof target !== 'string' || !kindOfId(target)) throw new HttpError(400, 'target must be a card id')
+    if (!agent.available) throw new HttpError(409, '這台電腦找不到 claude 指令', { code: 'no-agent' })
+    const found = project.resolveCard(target)
+    if (found.state === 'missing') throw new HttpError(404, `找不到卡片 ${target}`)
+    if (found.state === 'invalid') throw new HttpError(422, `${target} 的檔案有錯誤或編號重複，修正後才能評估`)
+    const { path: rel, kind } = found.doc
+    const abs = await resolveInScope(root, rel, CARD_KINDS.map((k) => project.config.paths[k]))
+    const now = parseDoc(rel, await readFile(abs).catch(() => Buffer.alloc(0)), kind)
+    if (now.card?.id !== target) throw new HttpError(409, `${target} 剛被修改或移除，請重新載入後再試`, { code: 'card-changed' })
+    // from here to the registration nothing awaits, so a switch either sees this job or refuses it
+    if (ctx.closing) throw new HttpError(503, '專案切換中，已暫停寫入', { code: 'switching' })
+    const job = reviews.start({ target, rev: now.blob!, prompt: renderReviewPrompt(project.config, { id: target, path: rel }) })
+    if (job === 'busy') throw new HttpError(409, `${target} 正在評估中`, { code: 'review-busy' })
+    if (job === 'limit') throw new HttpError(429, '同時最多評估兩張卡片，請等其中一個完成', { code: 'review-limit' })
+    return json(res, 202, project.envelope({ jobId: job.id }))
   }
 
   /**
@@ -548,9 +610,10 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
   await recordRecent(opts.recentFile, await realpath(current.root))
   if (opts.agent) {
     // not awaited: starting the server must not wait for the CLI
-    void agentAvailable(agent.bin).then((ok) => {
-      agent.available = ok
+    void agentVersion(agent.bin).then((version) => {
+      agent.available = version !== null
       current.hub.ideasChanged()
+      current.hub.reviewJobsChanged()
     })
   }
 
@@ -565,8 +628,8 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     },
     close: async () => {
       await switching?.catch(() => {})
-      current.closing = true
-      await current.ideas.close()
+      await drain(current)
+      await stopAgents(current)
       current.hub.close()
       await new Promise<void>((r) => server.close(() => r()))
       await current.project.stop()

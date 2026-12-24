@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
 import { IDEA_EFFORTS, IDEA_KINDS, type Idea, type IdeasJob, type IdeasState } from '../core/protocol'
-import { AgentCancelled, AgentError, runAgent, type AgentRun } from './agent'
+import { AgentCancelled, AgentError, runAgent, type AgentInfo, type AgentRun } from './agent'
 
 const MAX_IDEAS = 6
 const MAX_TITLE = 80
@@ -70,9 +70,6 @@ export function parseIdeas(output: unknown, knownIds: Set<string>): Idea[] {
     return { kind, title, benefit, effort, cards: cards.slice(0, MAX_CARDS), recommended: best }
   })
 }
-
-/** Shared by every open project: which CLI to run and whether it answered `--version` (`null` while still asking). */
-export type AgentInfo = { bin: string; available: boolean | null; timeoutMs?: number; killGraceMs?: number }
 
 type IdeasSource = { root: string; prompt: () => string; cardIds: () => Set<string> }
 
