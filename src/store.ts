@@ -9,7 +9,7 @@ import {
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { inferLinkKind, LINK_SCHEMA, shouldReverse, type CardKind, type LinkKind } from '../core/domain'
-import type { ClientDoc, ClientReview, Diagnostic, Envelope, MutationResult, ProjectPayload } from '../core/protocol'
+import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload } from '../core/protocol'
 import type { LinkChange, Meta } from './data/client'
 import { DraftManager, type DraftView } from './data/drafts'
 import { createClient } from './data/createClient'
@@ -97,6 +97,11 @@ type State = {
   setInitOpen: (open: boolean) => void
 
   importLegacy: (text: string) => Promise<void>
+
+  /** the assistant's AI job, tagged with the session it belongs to; `null` until the server reports it */
+  ideas: { sessionId: string; state: IdeasState } | null
+  startIdeas: () => void
+  cancelIdeas: () => void
 
   switcherOpen: boolean
   setSwitcherOpen: (open: boolean) => void
@@ -346,6 +351,7 @@ export const useProject = create<State>()(
         compromised: (compromised) => set({ compromised }),
         switched: (to) => set({ switchedAway: to }),
         error: (err) => set({ loadError: err instanceof Error ? err.message : String(err) }),
+        ideas: (e) => set({ ideas: { sessionId: e.sessionId, state: e.ideas } }),
       })
       queueMicrotask(() => sync.start())
 
@@ -469,6 +475,10 @@ export const useProject = create<State>()(
           clearTimeout(layoutTimer)
           void saveLayout()
         },
+        ideas: null,
+        startIdeas: () => void client.startIdeas().then((f) => f && toast(f.message)),
+        cancelIdeas: () => void client.cancelIdeas().then((f) => f && toast(f.message)),
+
         select: (id) =>
           set({
             nodes: get().nodes.map((n) => ({ ...n, selected: n.id === id })),

@@ -295,6 +295,38 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: 'assistant',
+    group: '日常操作',
+    title: 'Nodit 助手',
+    body: () => (
+      <>
+        <p>按右下角的電視頭角色，用白話看懂專案。它的表情反映專案狀態，有任務卡住或階段過期時會皺眉。</p>
+        <ul>
+          <li>
+            <b>這是什麼專案</b>：<C>docs/ARCHITECTURE.md</C> 的第一段、Milestone 的目標與 Spec 的功能。
+          </li>
+          <li>
+            <b>做到哪了</b>：完成數、卡住和進行中的任務，以及可以接著做的任務。
+          </li>
+          <li>
+            <b>接下來做什麼</b>：依卡片現況建議該調整或新增什麼。{!useProject.getState().readOnly && (
+              <>
+                按「請 AI 幫我想」會在背景執行這台電腦的 <C>claude</C>，請它讀專案後提出建議；也可以寫下自己的想法，複製成 <C>/nodit-flow</C> 指令。
+              </>
+            )}
+          </li>
+        </ul>
+        {useProject.getState().readOnly ? (
+          <Note>內容由已存檔的卡片算出，不會呼叫 AI。</Note>
+        ) : (
+          <Note>
+            只有按下「請 AI 幫我想」才會呼叫 AI，並消耗你的 claude 額度；其他內容都由已存檔的卡片算出。AI 只能讀專案裡的檔案，不會修改。複製的指令要貼到 Claude Code 才會執行。
+          </Note>
+        )}
+      </>
+    ),
+  },
+  {
     id: 'ai',
     group: '日常操作',
     title: '與 AI 協作',

@@ -68,6 +68,31 @@ export type ProjectPayload = {
   diagnostics: Diagnostic[]
 }
 
+export const IDEA_KINDS = ['add', 'adjust'] as const
+export const IDEA_EFFORTS = ['small', 'medium', 'large'] as const
+
+/** One suggestion from the assistant's agent. Untrusted text: render it as plain text only. */
+export type Idea = {
+  kind: (typeof IDEA_KINDS)[number]
+  title: string
+  benefit: string
+  effort: (typeof IDEA_EFFORTS)[number]
+  /** only ids of cards that exist */
+  cards: string[]
+  recommended: boolean
+}
+
+export type IdeasJob = { id: string; startedAt: string } & (
+  | { status: 'running' }
+  /** `denied` counts tool calls the CLI refused, e.g. reading outside the project */
+  | { status: 'done'; ideas: Idea[]; costUsd?: number; denied: number }
+  | { status: 'failed'; message: string; detail?: string }
+  | { status: 'cancelled' }
+)
+
+/** `available` is false when the local `claude` CLI cannot be run, `null` until the server knows. */
+export type IdeasState = { available: boolean | null; job: IdeasJob | null }
+
 export type FieldPatch = Record<string, string | null>
 
 export type MutationResult =

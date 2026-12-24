@@ -11,8 +11,10 @@ import { revisionOf, toClientDoc, type ParsedDoc } from '../core/parse'
 import type { FieldPatch } from '../core/protocol'
 import { resolveInScope, ScopeError } from '../core/scope'
 import { ConflictError, ValidationError, Writer, type DocPatch, type LinkChange, type NewCard } from '../core/writer'
+import { agentAvailable } from './agent'
 import { CSP } from './csp'
 import { EventHub } from './events'
+import { ideasPrompt, IdeasRunner, type AgentInfo } from './ideas'
 import { ProjectService } from './project'
 
 export type ServerOptions = {
@@ -24,6 +26,8 @@ export type ServerOptions = {
   browseRoot?: string
   /** recently opened projects; omitted means the list is neither read nor written */
   recentFile?: string
+  /** `claude` CLI the assistant may run; omitted means the assistant offers no AI */
+  agent?: { bin: string; timeoutMs?: number; killGraceMs?: number }
 }
 
 export type RunningServer = {
@@ -41,6 +45,7 @@ type ProjectContext = {
   owner: Owner
   writer: Writer
   hub: EventHub
+  ideas: IdeasRunner
   plans: Map<string, InitPlan>
   /** set once a switch starts; new writes are refused from then on */
   closing: boolean
@@ -113,7 +118,7 @@ function inside(parent: string, child: string) {
 }
 
 /** Lock first, then scan; on any failure everything acquired here is released again. */
-async function openContext(root: string): Promise<ProjectContext> {
+async function openContext(root: string, agent: AgentInfo): Promise<ProjectContext> {
   const project = new ProjectService(root)
   const owner = await acquireOwner(root, 'server', project.sessionId)
   try {
@@ -124,12 +129,25 @@ async function openContext(root: string): Promise<ProjectContext> {
     throw err
   }
   const writer = new Writer(root, () => project.config, owner, () => project.configProblems())
-  const hub = new EventHub(project)
+  const ideas = new IdeasRunner(
+    agent,
+    {
+      root,
+      prompt: () => {
+        const { architecture, ...paths } = project.config.paths
+        return ideasPrompt(CARD_KINDS.map((k) => paths[k]), architecture)
+      },
+      cardIds: () => new Set(project.snapshot().docs.flatMap((d) => (d.card ? [d.card.id] : []))),
+    },
+    () => hub.ideasChanged(),
+  )
+  const hub = new EventHub(project, () => ideas.state())
   owner.onCompromised((err) => hub.broadcast('writer-compromised', project.envelope({ message: err.message })))
-  return { root, project, owner, writer, hub, plans: new Map(), closing: false, inflight: 0, drained: [] }
+  return { root, project, owner, writer, hub, ideas, plans: new Map(), closing: false, inflight: 0, drained: [] }
 }
 
 async function closeContext(ctx: ProjectContext) {
+  await ctx.ideas.close()
   ctx.hub.close()
   await ctx.project.stop()
   await ctx.owner.release()
@@ -172,7 +190,8 @@ async function recordRecent(file: string | undefined, root: string) {
 
 export async function start(opts: ServerOptions): Promise<RunningServer> {
   const browseRoot = path.resolve(opts.browseRoot ?? os.homedir())
-  let current = await openContext(path.resolve(opts.root))
+  const agent: AgentInfo = { bin: '', ...opts.agent, available: opts.agent ? null : false }
+  let current = await openContext(path.resolve(opts.root), agent)
   let switching: Promise<unknown> | null = null
 
   let port = opts.port
@@ -262,7 +281,7 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     const job = (async () => {
       const target = await resolveBrowsable(body.path as string)
       if (target === (await realpath(ctx.root))) return ctx
-      const next = await openContext(target)
+      const next = await openContext(target, agent)
       try {
         await next.owner.setPort(port)
       } catch (err) {
@@ -286,7 +305,7 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
   }
 
   async function api(ctx: ProjectContext, method: string, url: URL, req: IncomingMessage, res: ServerResponse) {
-    const { root, project, owner, writer, plans } = ctx
+    const { root, project, owner, writer, plans, ideas } = ctx
     const p = url.pathname
     if (method === 'GET' && p === '/api/health') return json(res, 200, project.envelope({ ownerId: owner.info.ownerId, root }))
     if (method === 'GET' && p === '/api/fs/list') return json(res, 200, await listDir(url.searchParams.get('path')))
@@ -378,6 +397,14 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
         }
         throw err
       }
+    }
+
+    if (p === '/api/assistant/ideas') {
+      if (method === 'DELETE') ideas.cancel()
+      else if (method !== 'POST') throw new HttpError(405, 'method not allowed')
+      else if (!ideas.state().available) throw new HttpError(409, '這台電腦找不到 claude 指令', { code: 'no-agent' })
+      else if (!ideas.start()) throw new HttpError(409, 'AI 已經在想了', { code: 'ideas-busy' })
+      return json(res, 202, project.envelope({ ideas: ideas.state() }))
     }
 
     const rv = /^\/api\/reviews\/([a-f0-9]{12})$/.exec(p)
@@ -519,6 +546,13 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
   port = (server.address() as { port: number }).port
   await current.owner.setPort(port)
   await recordRecent(opts.recentFile, await realpath(current.root))
+  if (opts.agent) {
+    // not awaited: starting the server must not wait for the CLI
+    void agentAvailable(agent.bin).then((ok) => {
+      agent.available = ok
+      current.hub.ideasChanged()
+    })
+  }
 
   return {
     server,
@@ -531,6 +565,8 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     },
     close: async () => {
       await switching?.catch(() => {})
+      current.closing = true
+      await current.ideas.close()
       current.hub.close()
       await new Promise<void>((r) => server.close(() => r()))
       await current.project.stop()

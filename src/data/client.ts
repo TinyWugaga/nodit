@@ -1,6 +1,6 @@
 import type { CardKind, LinkKind } from '../../core/domain'
 import type { ImportConflict, ImportReport } from '../../core/import'
-import type { ClientDoc, ClientReview, Diagnostic, Envelope, MutationResult, ProjectPayload } from '../../core/protocol'
+import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload } from '../../core/protocol'
 
 export type Meta = { projectId: string; sessionId: string; rev: number }
 
@@ -12,6 +12,8 @@ export type SubscribeHandlers = {
   changed: (e: Envelope<{ changed: string[] }>) => void
   status: (s: 'open' | 'closed') => void
   compromised: (message: string) => void
+  /** the assistant's AI job, on every (re)connect and change; never called online */
+  ideas: (e: Envelope<{ ideas: IdeasState }>) => void
 }
 
 export type LinkChange = { rel: LinkKind; to: string }
@@ -59,6 +61,9 @@ export interface ProjectClient {
   getInitPlan(ai: boolean, workflow: boolean): Promise<InitPlanView>
   applyInit(planId: string, itemIds: string[]): Promise<{ ok: true; results: InitResultView[] } | Failure>
   importLegacy(text: string): Promise<ImportResult>
+  /** the outcome arrives through `subscribe`; these only report a refusal */
+  startIdeas(): Promise<Failure | null>
+  cancelIdeas(): Promise<Failure | null>
   subscribe(handlers: SubscribeHandlers): () => void
   listDir(path: string | null): Promise<DirListing>
   recentProjects(): Promise<RecentProjects>

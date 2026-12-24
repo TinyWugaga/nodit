@@ -86,6 +86,7 @@ async function serve(argv: string[]) {
     distDir: existsSync(dist) ? dist : undefined,
     browseRoot: args.browseRoot,
     recentFile: path.join(homedir(), '.nodit', 'recent.json'),
+    agent: { bin: 'claude' },
   })
   console.log(`Nodit ▸ ${path.resolve(args.dir)}`)
   console.log(`       http://127.0.0.1:${running.port}`)
@@ -95,6 +96,8 @@ async function serve(argv: string[]) {
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
+  // closing the terminal window: without this a running agent would outlive the server
+  process.on('SIGHUP', shutdown)
 }
 
 function parseNewArgs(argv: string[]) {

@@ -1,0 +1,371 @@
+/* ---------- character ---------- */
+
+.bot {
+  --bot-ink: var(--sage);
+  display: block;
+  flex: none;
+  overflow: visible;
+}
+.bot[data-mood='worried'],
+.bot[data-mood='dizzy'] {
+  --bot-ink: var(--rose);
+}
+.bot[data-mood='idea'] {
+  --bot-ink: var(--peach);
+}
+.bot[data-mood='sleepy'],
+.bot[data-mood='scan'] {
+  --bot-ink: var(--lilac);
+}
+.bot__wire {
+  fill: none;
+  stroke: var(--mauve);
+  stroke-width: 2.5;
+}
+.bot__tip--a {
+  fill: var(--rose);
+}
+.bot__tip--b {
+  fill: var(--sage);
+}
+.bot__shell {
+  fill: var(--blush);
+}
+.bot__side {
+  fill: var(--mauve);
+}
+.bot__tube,
+.bot__foot {
+  fill: #75606a;
+}
+.bot__screen {
+  fill: #241f22;
+}
+.bot__face {
+  fill: none;
+  stroke: var(--bot-ink);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.bot__eye,
+.bot__fill {
+  fill: var(--bot-ink);
+  stroke: none;
+}
+.bot__eye {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bot-blink 2.4s 2;
+}
+.bot-launch:hover .bot__eye {
+  animation: bot-blink-hover 1.2s 2;
+}
+
+@keyframes bot-blink {
+  88%,
+  100% {
+    transform: none;
+  }
+  94% {
+    transform: scaleY(0.1);
+  }
+}
+@keyframes bot-blink-hover {
+  0%,
+  30% {
+    transform: none;
+  }
+  15% {
+    transform: scaleY(0.1);
+  }
+}
+
+/* ---------- launcher ---------- */
+
+.bot-launch {
+  position: absolute;
+  right: var(--sp-lg);
+  bottom: var(--sp-lg);
+  z-index: 30;
+  padding: 0;
+  border: 0;
+  background: none;
+  filter: drop-shadow(0 6px 12px rgb(0 0 0 / 0.35));
+  transition: transform 0.28s var(--ease);
+}
+.bot-launch:hover {
+  transform: translateY(-3px);
+}
+/* on the canvas the character stands on top of the Overview panel */
+.stage:has(.overview) .bot-launch {
+  bottom: 188px;
+}
+.stage:has(.inspector) .bot-launch,
+.stage:has(.inspector) .bot-panel {
+  right: calc(var(--drawer-w) + var(--sp-lg));
+}
+.stage:has(.inspector) .bot-panel {
+  width: min(400px, calc(100% - var(--drawer-w) - 2 * var(--sp-lg)));
+}
+/* the panel covers the Overview; its corner mark would stick out at the edge */
+.stage:has(.bot-panel) .overview {
+  visibility: hidden;
+}
+/* leaves room to scroll the last row out from under the character */
+.stage .tasks {
+  padding-bottom: 104px;
+}
+
+/* ---------- panel ---------- */
+
+.bot-panel {
+  --cut: 14px;
+  position: absolute;
+  inset: auto var(--sp-lg) var(--sp-lg) auto;
+  z-index: 38;
+  isolation: isolate;
+  width: min(400px, calc(100% - 2 * var(--sp-lg)));
+  max-height: calc(100% - 2 * var(--sp-lg));
+  margin: 0;
+  padding: var(--sp-lg);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  animation: pop 0.18s var(--ease);
+}
+.bot-panel[open] {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-md);
+}
+.bot-panel > .frame {
+  --fb: var(--low);
+}
+.bot-panel__head {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: start;
+  gap: var(--sp-md);
+}
+.bot-panel__head p {
+  margin: var(--sp-xs) 0 0;
+  overflow-wrap: anywhere;
+}
+.bot-topics {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-xs);
+}
+.bot-topics button {
+  padding: var(--sp-sm) var(--sp-xs);
+  border: 0;
+  background: var(--high);
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+  clip-path: var(--chamfer-sm);
+  transition: background 0.15s, color 0.15s;
+}
+.bot-topics button:hover {
+  background: var(--highest);
+  color: var(--ink);
+}
+.bot-topics button[aria-pressed='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+/* clip-path would cut an outer focus ring off */
+.bot-topics button:focus-visible,
+.bot-panel .btn:focus-visible {
+  outline-color: currentColor;
+  outline-offset: -3px;
+}
+.bot-panel__body {
+  display: grid;
+  align-content: start;
+  gap: var(--sp-lg);
+  min-height: 0;
+  margin-right: calc(-1 * var(--sp-sm));
+  padding: 2px var(--sp-sm) 2px 2px;
+  overflow: auto;
+}
+.bot-panel h3 {
+  margin: 0 0 var(--sp-xs);
+  font-family: var(--font-head);
+  font-size: 14px;
+  font-weight: 600;
+}
+.bot-panel__body p {
+  margin: 0;
+}
+
+.bot-items,
+.bot-ideas {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.bot-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 var(--sp-sm);
+  width: 100%;
+  padding: var(--sp-sm);
+  border: 0;
+  background: var(--container);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.bot-item:hover {
+  background: var(--high);
+}
+.bot-item small {
+  grid-column: 1 / -1;
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+
+.bot-meter {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--sp-xs) var(--sp-sm);
+  padding: var(--sp-xs) 0;
+}
+.bot-meter progress {
+  grid-column: 1 / -1;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  appearance: none;
+  background: var(--highest);
+}
+.bot-meter progress::-webkit-progress-bar {
+  background: var(--highest);
+}
+.bot-meter progress::-webkit-progress-value {
+  background: var(--kind-task);
+}
+.bot-meter progress::-moz-progress-bar {
+  background: var(--kind-task);
+}
+
+.bot-ideas li {
+  display: grid;
+  gap: var(--sp-xs);
+  padding: var(--sp-sm);
+  background: var(--container);
+}
+.bot-ideas p {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+.bot-acts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-xs);
+}
+.bot-ref {
+  padding: 2px 6px;
+  border: 0;
+  background: var(--highest);
+}
+.bot-ref:hover {
+  color: var(--accent-text);
+}
+.bot-copy {
+  padding: 4px 10px;
+  font-size: 13px;
+}
+.bot-ideas .bot-copy {
+  margin-left: auto;
+}
+.bot-acts .bot-cmd {
+  order: 1;
+  flex-basis: 100%;
+}
+.bot-cmd code {
+  display: block;
+  padding: var(--sp-xs) var(--sp-sm);
+  background: var(--lowest);
+  color: var(--ink);
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.bot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs) var(--sp-sm);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.bot-tags em {
+  color: var(--accent-text);
+  font-style: normal;
+  font-weight: 600;
+}
+.bot-run {
+  display: flex;
+  align-items: end;
+  gap: var(--sp-md);
+}
+.bot-run label {
+  flex: 1;
+}
+.bot-run progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: var(--sp-xs);
+  accent-color: var(--kind-task);
+}
+.bot-detail pre {
+  max-height: 160px;
+  margin: var(--sp-xs) 0 0;
+  padding: var(--sp-sm);
+  overflow: auto;
+  background: var(--lowest);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.bot-idea {
+  display: grid;
+  gap: var(--sp-xs);
+  margin-bottom: var(--sp-sm);
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 20px;
+}
+.bot-idea textarea {
+  padding: var(--sp-sm);
+  border: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--lowest);
+  color: var(--ink);
+  font-size: 14px;
+  resize: vertical;
+}
+.bot-panel .bot-hint {
+  padding-top: var(--sp-sm);
+  font-size: 12px;
+  line-height: 18px;
+}
+
+@media (max-width: 760px) {
+  .stage .bot-launch,
+  .stage:has(.overview) .bot-launch {
+    right: auto;
+    left: var(--sp-lg);
+    bottom: 88px;
+  }
+  .stage:has(.inspector) .bot-launch,
+  .stage:has(.inspector) .bot-panel {
+    display: none;
+  }
+}

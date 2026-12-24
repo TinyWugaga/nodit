@@ -1,6 +1,7 @@
 import { Background, BackgroundVariant, ConnectionMode, MiniMap, Panel, ReactFlow, ReactFlowProvider, useNodesInitialized, useReactFlow } from '@xyflow/react'
 import { lazy, Suspense, useEffect, useRef } from 'react'
 import { useShallow } from 'zustand/react/shallow'
+import { Assistant } from './assistant/Assistant'
 import { Frame, StatusDots } from './components/Frame'
 import { Header } from './components/Header'
 import { HelpPanel } from './components/HelpPanel'
@@ -196,6 +197,7 @@ export default function App() {
                 </Suspense>
               )}
             </ViewBoundary>
+            <Assistant />
             <StatusBanner />
             <Toast />
           </main>

@@ -27,6 +27,7 @@ function handlers(): SubscribeHandlers & { log: string[] } {
     changed: (e) => log.push(`changed:${e.rev}`),
     status: (s) => log.push(s),
     compromised: () => log.push('compromised'),
+    ideas: () => log.push('ideas'),
   }
 }
 
