@@ -2,7 +2,7 @@
 id: SPEC-004
 type: spec
 title: 工作流程架構
-status: approved
+status: implemented
 date: 2026-12-13
 implements: [ADR-012]
 adr_rev:
@@ -204,6 +204,6 @@ flowchart LR
 - [x] skill 裡引用的檔案路徑與 skill 名稱，在安裝後的 `.claude/skills/` 都存在（`tests/workflow-references.test.ts`）。
 - [x] 用 Claude Code 對含明顯問題的 diff 執行 `nodit-code-review`：產出的 review 以對應的 Spec 為 `target`，正文有 commit 範圍與分級的 finding，在 Nodit 沒有診斷錯誤，過程中沒有修改程式碼。（2026-12-24 以 `claude -p` 實測：找到 3 條 P0、3 條 P1、1 條 P2，`scanProject` 沒有診斷。）
 - [x] 同一個專案沒有對應卡片時，結果只寫在回覆裡，沒有新增 review 檔。（2026-12-24 以 `claude -p` 實測。）
-- [ ] 執行 `/nodit-flow` 加一個有畫面的功能：Spec 的 `## Design` 有 `ui-spec.md` 的五項；含 👤 條件時，結束後 Spec 是 `approved` 並有 `## Manual Checks`；使用者確認後才改為 `implemented`。
+- [x] 執行 `/nodit-flow` 加一個有畫面的功能：Spec 的 `## Design` 有 `ui-spec.md` 的五項；含 👤 條件時，結束後 Spec 是 `approved` 並有 `## Manual Checks`；使用者確認後才改為 `implemented`。（2026-12-24 以 `claude -p --resume` 在暫存專案做可拖曳排序的待辦清單實測，使用者步驟由代理回答：22 條驗收條件中 2 條標 👤。「使用者確認通過」也是代理的回覆，沒有真的在手機上操作。）
 - [x] 使用者在對話裡指定要修的 finding，會改程式碼、重跑驗證後才勾選；新對話只說「處理 review」時，不會修改程式碼，會列出來請使用者確認。（2026-12-24 以 `claude -p` 實測兩種情況。）
-- [ ] 執行 `/nodit-flow` 時，審查找到的 P0 會直接改程式碼、重跑驗證，之後才勾選。
+- [x] 執行 `/nodit-flow` 時，審查找到的 P0 會直接改程式碼、重跑驗證，之後才勾選。（2026-12-24 同一次實測：審查前在程式碼植入一個測試抓不到的 HTML 注入，審查列為 P0，修正並補測試、重驗後才勾選，再對修正的 diff 寫了第二份 review。）
