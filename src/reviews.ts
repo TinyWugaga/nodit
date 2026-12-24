@@ -1,6 +1,6 @@
 import { Lexer, type Token, type Tokens } from 'marked'
 import { REVIEW_VERDICTS, type ReviewTargetState } from '../core/domain'
-import type { ClientReview } from '../core/protocol'
+import type { ClientReview, ReviewJob } from '../core/protocol'
 
 export type FindingCount = { open: number; total: number }
 
@@ -68,4 +68,17 @@ export function summarizeForCard(reviews: ClientReview[], cardId: string): CardR
     if (v && (!worst || SEVERITY.indexOf(v) > SEVERITY.indexOf(worst))) worst = v
   }
   return { open: open.length, worst, stale: open.some((r) => targetState(r, cardId) === 'stale') }
+}
+
+export const reviewKey = (projectId: string | undefined, path: string) => `${projectId}:${path}`
+
+const MAX_NOTED = 200
+
+/**
+ * Remember which reviews came from the Inspector's button: the file itself does not say (decision
+ * 0010), only the job does. Oldest entries go first once there are too many.
+ */
+export function noteAiReviews(noted: Record<string, 'new' | 'opened'>, projectId: string, jobs: ReviewJob[]) {
+  const fresh = jobs.flatMap((j) => (j.status === 'succeeded' && !noted[reviewKey(projectId, j.path)] ? [[reviewKey(projectId, j.path), 'new'] as const] : []))
+  return fresh.length ? Object.fromEntries([...Object.entries(noted), ...fresh].slice(-MAX_NOTED)) : noted
 }

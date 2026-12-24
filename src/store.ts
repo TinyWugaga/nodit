@@ -9,8 +9,9 @@ import {
 import { create } from 'zustand'
 import { persist } from 'zustand/middleware'
 import { inferLinkKind, LINK_SCHEMA, shouldReverse, type CardKind, type LinkKind } from '../core/domain'
-import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload } from '../core/protocol'
+import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload, ReviewJobsState } from '../core/protocol'
 import type { LinkChange, Meta } from './data/client'
+import { noteAiReviews, reviewKey } from './reviews'
 import { DraftManager, type DraftView } from './data/drafts'
 import { createClient } from './data/createClient'
 import { READ_ONLY_MESSAGE } from './data/githubClient'
@@ -106,6 +107,13 @@ type State = {
   ideas: { sessionId: string; state: IdeasState } | null
   startIdeas: () => void
   cancelIdeas: () => void
+
+  /** evaluations started from the Inspector, tagged like `ideas` */
+  reviewJobs: { sessionId: string; state: ReviewJobsState } | null
+  startReview: (cardId: string) => void
+  cancelReview: (jobId: string) => void
+  /** reviews written by those jobs, by `reviewKey`: whether this browser has opened them yet */
+  aiReviews: Record<string, 'new' | 'opened'>
 
   switcherOpen: boolean
   setSwitcherOpen: (open: boolean) => void
@@ -356,6 +364,7 @@ export const useProject = create<State>()(
         switched: (to) => set({ switchedAway: to }),
         error: (err) => set({ loadError: err instanceof Error ? err.message : String(err) }),
         ideas: (e) => set({ ideas: { sessionId: e.sessionId, state: e.ideas } }),
+        reviewJobs: (e) => set({ reviewJobs: { sessionId: e.sessionId, state: e.reviewJobs }, aiReviews: noteAiReviews(get().aiReviews, e.projectId, e.reviewJobs.jobs) }),
       })
       queueMicrotask(() => sync.start())
 
@@ -482,6 +491,11 @@ export const useProject = create<State>()(
         ideas: null,
         startIdeas: () => void client.startIdeas().then((f) => f && toast(f.message)),
         cancelIdeas: () => void client.cancelIdeas().then((f) => f && toast(f.message)),
+
+        reviewJobs: null,
+        startReview: (cardId) => void client.startReview(cardId).then((f) => f && toast(f.message)),
+        cancelReview: (jobId) => void client.cancelReview(jobId).then((f) => f && toast(f.message)),
+        aiReviews: {},
 
         select: (id) =>
           set({
@@ -646,7 +660,11 @@ export const useProject = create<State>()(
         requestDelete: (deleteRequest) => set({ deleteRequest: client.readOnly ? null : deleteRequest }),
 
         openReview: null,
-        setOpenReview: (openReview) => set({ openReview }),
+        setOpenReview: (openReview) => {
+          const path = get().reviews.find((r) => r.docKey === openReview)?.path
+          const key = path && reviewKey(get().meta?.projectId, path)
+          set({ openReview, ...(key && get().aiReviews[key] ? { aiReviews: { ...get().aiReviews, [key]: 'opened' } } : {}) })
+        },
         setReviewStatus: async (docKey, status) => {
           const review = get().reviews.find((r) => r.docKey === docKey)
           if (!review) return false
@@ -746,7 +764,7 @@ export const useProject = create<State>()(
     {
       name: 'nodit:ui',
       version: 1,
-      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed, showAllLinks: s.showAllLinks }),
+      partialize: (s) => ({ theme: s.theme, sidebarCollapsed: s.sidebarCollapsed, showAllLinks: s.showAllLinks, aiReviews: s.aiReviews }),
     },
   ),
 )

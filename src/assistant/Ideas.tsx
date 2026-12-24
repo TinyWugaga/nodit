@@ -1,6 +1,6 @@
 import { Sparkles, X } from 'lucide-react'
-import { useEffect, useRef, useState } from 'react'
 import type { Idea, IdeasJob, IdeasState } from '../../core/protocol'
+import { Elapsed, useJobFocus } from '../components/jobs'
 import { CopyButton } from './CopyButton'
 import { BRAINSTORM_PROMPT, flowCommand, type Report, type Suggestion } from './report'
 
@@ -38,16 +38,6 @@ function Suggestions({ title, list, open, readOnly }: { title: string; list: Sug
   )
 }
 
-function Elapsed({ since }: { since: string }) {
-  const [now, setNow] = useState(Date.now)
-  useEffect(() => {
-    const t = setInterval(() => setNow(Date.now()), 1000)
-    return () => clearInterval(t)
-  }, [])
-  const s = Math.max(0, Math.floor((now - Date.parse(since)) / 1000))
-  return <span className="mono">{`${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`}</span>
-}
-
 /** The agent's words are untrusted: plain text only, never markdown or links. */
 function AiIdea({ idea, open }: { idea: Idea; open: OpenCard }) {
   return (
@@ -77,20 +67,7 @@ function outcome(job: IdeasJob | null) {
 function AskAi({ ai, open, start, cancel }: { ai: IdeasState | null; open: OpenCard; start: () => void; cancel: () => void }) {
   const job = ai?.job ?? null
   const running = job?.status === 'running'
-  const cancelRef = useRef<HTMLButtonElement>(null)
-  const statusRef = useRef<HTMLParagraphElement>(null)
-  /** the start or cancel button holds focus; React fires no blur when it removes the button */
-  const held = useRef(false)
-  const shown = useRef(job?.status)
-  useEffect(() => {
-    if (shown.current === job?.status) return
-    shown.current = job?.status
-    if (!held.current || document.activeElement !== document.body) return
-    // never move focus onto the start button: a stray Space would spend quota on another run
-    const next = running ? cancelRef.current : statusRef.current
-    next?.focus()
-  }, [job?.status, running])
-  const hold = { onFocus: () => void (held.current = true), onBlur: () => void (held.current = false) }
+  const { cancelRef, statusRef, hold } = useJobFocus(job?.status)
 
   return (
     <section>

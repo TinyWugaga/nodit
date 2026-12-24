@@ -1,6 +1,6 @@
 import type { CardKind, LinkKind } from '../../core/domain'
 import type { ImportConflict, ImportReport } from '../../core/import'
-import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload } from '../../core/protocol'
+import type { ClientDoc, ClientReview, Diagnostic, Envelope, IdeasState, MutationResult, ProjectPayload, ReviewJobsState } from '../../core/protocol'
 
 export type Meta = { projectId: string; sessionId: string; rev: number }
 
@@ -14,6 +14,8 @@ export type SubscribeHandlers = {
   compromised: (message: string) => void
   /** the assistant's AI job, on every (re)connect and change; never called online */
   ideas: (e: Envelope<{ ideas: IdeasState }>) => void
+  /** evaluations started from the Inspector, on every (re)connect and change; never called online */
+  reviewJobs: (e: Envelope<{ reviewJobs: ReviewJobsState }>) => void
 }
 
 export type LinkChange = { rel: LinkKind; to: string }
@@ -64,6 +66,8 @@ export interface ProjectClient {
   /** the outcome arrives through `subscribe`; these only report a refusal */
   startIdeas(): Promise<Failure | null>
   cancelIdeas(): Promise<Failure | null>
+  startReview(target: string): Promise<Failure | null>
+  cancelReview(jobId: string): Promise<Failure | null>
   subscribe(handlers: SubscribeHandlers): () => void
   listDir(path: string | null): Promise<DirListing>
   recentProjects(): Promise<RecentProjects>

@@ -18,6 +18,7 @@ import type { DropdownOption } from '../dropdown'
 import { Dropdown } from './Dropdown'
 import { KindIcon } from './KindIcon'
 import { ReviewList } from './ReviewParts'
+import { ReviewRequest } from './ReviewRequest'
 
 function Section({ label, aside, children }: { label: string; aside?: ReactNode; children: ReactNode }) {
   return (
@@ -586,6 +587,7 @@ function NodeInspector({ node, onClose }: { node: CardNode; onClose: () => void 
         <CardFields node={node} />
         <Section label="Reviews">
           <ReviewList cardId={d.code} />
+          <ReviewRequest cardId={d.code} kind={d.kind} />
         </Section>
         <Connections node={node} />
       </div>

@@ -1,4 +1,4 @@
-import type { Envelope, IdeasState, ProjectPayload } from '../../core/protocol'
+import type { Envelope, IdeasState, ProjectPayload, ReviewJobsState } from '../../core/protocol'
 import type { Meta, ProjectClient, SwitchTarget } from './client'
 
 export function metaOf(e: Meta): Meta {
@@ -41,6 +41,7 @@ export class ProjectSync {
       switched: (to: { name: string }) => void
       error: (err: unknown) => void
       ideas?: (e: Envelope<{ ideas: IdeasState }>) => void
+      reviewJobs?: (e: Envelope<{ reviewJobs: ReviewJobsState }>) => void
     },
   ) {}
 
@@ -63,6 +64,7 @@ export class ProjectSync {
       status: this.handlers.connection,
       compromised: this.handlers.compromised,
       ideas: (e) => this.handlers.ideas?.(e),
+      reviewJobs: (e) => this.handlers.reviewJobs?.(e),
     })
   }
 
