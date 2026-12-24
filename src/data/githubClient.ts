@@ -211,6 +211,9 @@ export class GitHubProjectClient implements ProjectClient {
     return this.readOnlyFailure()
   }
 
+  startIdeas = async () => this.readOnlyFailure()
+  cancelIdeas = async () => this.readOnlyFailure()
+
   async listDir(): Promise<DirListing> {
     throw new Error(READ_ONLY_MESSAGE)
   }

@@ -1,12 +1,16 @@
 import type { ServerResponse } from 'node:http'
+import type { IdeasState } from '../core/protocol'
 import type { ChangeEvent, ProjectService } from './project'
 
-/** SSE fan-out. Each new connection first receives `hello` with the current session and rev. */
+/** SSE fan-out. Each new connection first receives `hello` with the current session, rev and assistant job. */
 export class EventHub {
   private clients = new Set<ServerResponse>()
   private keepAlive: NodeJS.Timeout
 
-  constructor(private project: ProjectService) {
+  constructor(
+    private project: ProjectService,
+    private ideas: () => IdeasState,
+  ) {
     project.on('change', (e: ChangeEvent) => this.broadcast('snapshot-changed', e))
     this.keepAlive = setInterval(() => {
       for (const c of this.clients) c.write(': ping\n\n')
@@ -22,11 +26,15 @@ export class EventHub {
     })
     this.clients.add(res)
     res.on('close', () => this.clients.delete(res))
-    this.send(res, 'hello', this.project.envelope({}))
+    this.send(res, 'hello', this.project.envelope({ ideas: this.ideas() }))
   }
 
   broadcast(event: string, data: unknown) {
     for (const c of this.clients) this.send(c, event, data)
+  }
+
+  ideasChanged() {
+    this.broadcast('ideas-job', this.project.envelope({ ideas: this.ideas() }))
   }
 
   close() {

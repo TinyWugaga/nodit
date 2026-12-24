@@ -1,10 +1,11 @@
-import { Check, Copy, X } from 'lucide-react'
+import { X } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useShallow } from 'zustand/react/shallow'
 import { Frame } from '../components/Frame'
 import { client, useProject } from '../store'
 import { BotFace } from './BotFace'
-import { BRAINSTORM_PROMPT, buildReport, flowCommand, moodOf, projectIntro, type Goal, type Item, type Mood, type Report, type Suggestion } from './report'
+import { Ideas, type OpenCard } from './Ideas'
+import { buildReport, moodOf, projectIntro, type Goal, type Item, type Mood, type Report } from './report'
 import './assistant.css'
 
 type Topic = 'guide' | 'progress' | 'ideas'
@@ -17,39 +18,6 @@ const TOPICS: { id: Topic; label: string }[] = [
 
 /** local date as YYYY-MM-DD, the format `due` uses */
 const today = () => new Date().toLocaleDateString('sv')
-
-function CopyButton({ text, label, primary }: { text: string; label: string; primary?: boolean }) {
-  const [state, setState] = useState<'idle' | 'copied' | 'failed'>('idle')
-  useEffect(() => {
-    if (state !== 'copied') return
-    const t = setTimeout(() => setState('idle'), 1600)
-    return () => clearTimeout(t)
-  }, [state])
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text)
-      setState('copied')
-    } catch {
-      setState('failed')
-    }
-  }
-  return (
-    <>
-      <button type="button" className={`btn bot-copy${primary ? ' btn--primary' : ''}`} disabled={!text} title={text || undefined} onClick={() => void copy()}>
-        {state === 'copied' ? <Check size={14} /> : <Copy size={14} />}
-        <span aria-live="polite">{state === 'copied' ? '已複製' : label}</span>
-      </button>
-      {state === 'failed' && text && (
-        <p className="bot-cmd" role="status">
-          瀏覽器不允許複製，請手動選取：
-          <code className="mono">{text}</code>
-        </p>
-      )}
-    </>
-  )
-}
-
-type OpenCard = (id: string) => void
 
 function Items({ title, items, open }: { title: string; items: Item[]; open: OpenCard }) {
   if (!items.length) return null
@@ -125,54 +93,8 @@ function Progress({ report, open }: { report: Report; open: OpenCard }) {
   )
 }
 
-function Suggestions({ title, list, open }: { title: string; list: Suggestion[]; open: OpenCard }) {
-  if (!list.length) return null
-  return (
-    <section>
-      <h3>{title}</h3>
-      <ul className="bot-ideas">
-        {list.map((s) => (
-          <li key={s.id}>
-            <b>{s.title}</b>
-            <p>{s.why}</p>
-            <div className="bot-acts">
-              {s.cards.slice(0, 3).map((id) => (
-                <button key={id} type="button" className="bot-ref mono" onClick={() => open(id)}>
-                  {id}
-                </button>
-              ))}
-              {s.command && <CopyButton text={s.command} label="複製指令" />}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </section>
-  )
-}
-
-function Ideas({ report, open, idea, setIdea }: { report: Report; open: OpenCard; idea: string; setIdea: (v: string) => void }) {
-  return (
-    <>
-      <Suggestions title="建議調整" list={report.suggestions.filter((s) => s.group === 'adjust')} open={open} />
-      <Suggestions title="建議新增" list={report.suggestions.filter((s) => s.group === 'add')} open={open} />
-      <section>
-        <h3>你有想法嗎？</h3>
-        <label className="bot-idea">
-          <span>用一句話寫下想新增或調整的功能，我會整理成 Claude Code 指令。</span>
-          <textarea rows={2} value={idea} placeholder="例如：任務快到期時提醒我" onChange={(e) => setIdea(e.target.value)} />
-        </label>
-        <div className="bot-acts">
-          <CopyButton text={flowCommand(idea)} label="複製指令" primary />
-          <CopyButton text={BRAINSTORM_PROMPT} label="複製「請 AI 幫我想」" />
-        </div>
-        <p className="bot-hint muted">貼到 Claude Code 才會執行。/nodit 開頭的指令要先在專案完成 init。</p>
-      </section>
-    </>
-  )
-}
-
 export function Assistant() {
-  const { docs, reviews, projectName, loaded, projectId, failed, architecture, focusCard } = useProject(
+  const { docs, reviews, projectName, loaded, projectId, failed, architecture, focusCard, readOnly, ideas, startIdeas, cancelIdeas } = useProject(
     useShallow((s) => ({
       docs: s.docs,
       reviews: s.reviews,
@@ -182,6 +104,11 @@ export function Assistant() {
       failed: Boolean(s.loadError || s.compromised),
       architecture: s.architecture,
       focusCard: s.focusCard,
+      readOnly: s.readOnly,
+      // a job of the project this tab showed before a switch says nothing about this one
+      ideas: s.ideas && s.ideas.sessionId === s.meta?.sessionId ? s.ideas.state : null,
+      startIdeas: s.startIdeas,
+      cancelIdeas: s.cancelIdeas,
     })),
   )
   const [isOpen, setOpen] = useState(false)
@@ -272,7 +199,9 @@ export function Assistant() {
             <div className="bot-panel__body" key={topic}>
               {topic === 'guide' && <Guide report={report} open={openCard} />}
               {topic === 'progress' && <Progress report={report} open={openCard} />}
-              {topic === 'ideas' && <Ideas report={report} open={openCard} idea={idea} setIdea={setIdea} />}
+              {topic === 'ideas' && (
+                <Ideas report={report} open={openCard} readOnly={readOnly} ai={ideas} start={startIdeas} cancel={cancelIdeas} idea={idea} setIdea={setIdea} />
+              )}
             </div>
           )}
         </dialog>

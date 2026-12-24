@@ -294,6 +294,43 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+.bot-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sp-xs) var(--sp-sm);
+  color: var(--ink-2);
+  font-size: 12px;
+}
+.bot-tags em {
+  color: var(--accent-text);
+  font-style: normal;
+  font-weight: 600;
+}
+.bot-run {
+  display: flex;
+  align-items: end;
+  gap: var(--sp-md);
+}
+.bot-run label {
+  flex: 1;
+}
+.bot-run progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  margin-top: var(--sp-xs);
+  accent-color: var(--kind-task);
+}
+.bot-detail pre {
+  max-height: 160px;
+  margin: var(--sp-xs) 0 0;
+  padding: var(--sp-sm);
+  overflow: auto;
+  background: var(--lowest);
+  font-size: 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .bot-idea {
   display: grid;
   gap: var(--sp-xs);

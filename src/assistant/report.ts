@@ -201,7 +201,7 @@ export function buildReport(docs: ClientDoc[], reviews: ClientReview[], today: s
   const undecided = adrs.filter(is('proposed'))
   suggest('add', 'decide', undecided, (first) => ({
     title: `決定技術方向：${named(undecided)}`,
-    why: '這個提案還沒有定案，可以先請 AI 評估優缺點。',
+    why: '這個提案還沒有定案，先比較優缺點再決定要不要採用。',
     command: `/nodit-review ${first}`,
   }))
 

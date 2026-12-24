@@ -150,6 +150,17 @@ export class HttpProjectClient implements ProjectClient {
     return this.failure(r)
   }
 
+  private async ideas(method: string): Promise<Failure | null> {
+    const r = await this.send(method, '/api/assistant/ideas')
+    if (r.status === 202) return null
+    // a 409 here is not about a file, unlike everywhere else
+    if (r.status === 409) return { ok: false, reason: 'conflict', message: r.body.error }
+    return this.failure(r)
+  }
+
+  startIdeas = () => this.ideas('POST')
+  cancelIdeas = () => this.ideas('DELETE')
+
   async listDir(path: string | null): Promise<DirListing> {
     const r = await this.send('GET', `/api/fs/list${path ? `?path=${encodeURIComponent(path)}` : ''}`)
     if (r.status !== 200) throw new Error(this.failure(r).message)
@@ -196,7 +207,12 @@ export class HttpProjectClient implements ProjectClient {
           delay = Math.min(delay * 2, 8000)
         }
       }
-      es.addEventListener('hello', (e) => h.hello(JSON.parse((e as MessageEvent).data)))
+      es.addEventListener('hello', (e) => {
+        const data = JSON.parse((e as MessageEvent).data)
+        h.hello(data)
+        h.ideas(data)
+      })
+      es.addEventListener('ideas-job', (e) => h.ideas(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('snapshot-changed', (e) => h.changed(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('project-switched', (e) => h.switched(JSON.parse((e as MessageEvent).data)))
       es.addEventListener('writer-compromised', (e) => h.compromised(JSON.parse((e as MessageEvent).data).message))
