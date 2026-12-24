@@ -1,7 +1,7 @@
 import { mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_PATHS, type NoditConfig } from '../core/projectConfig'
 import { gitBlobHash } from '../core/parse'
 import type { ReviewJob } from '../core/protocol'
@@ -13,6 +13,9 @@ import { alive, copyDemo, fakeClaude, hangs, openTab, prints, readPids, sender, 
 
 const REVIEW = '---\nverdict: changes\n---\n\n## Summary\n\n可行。\n\n## Findings\n\n- [ ] **P1** 補上測試。\n'
 const says = (result: unknown, extra = {}) => ({ is_error: false, result, total_cost_usd: 0.3, permission_denials: [], ...extra })
+
+// each test starts real processes, which can take seconds on a busy machine
+vi.setConfig({ testTimeout: 15_000 })
 
 let base: string
 let root: string

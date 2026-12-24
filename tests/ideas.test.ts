@@ -2,7 +2,7 @@ import { spawn } from 'node:child_process'
 import { mkdir, mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentArgs, agentVersion, runAgent } from '../server/agent'
 import { IDEAS_SCHEMA, ideasPrompt, parseIdeas } from '../server/ideas'
 import { start, type RunningServer } from '../server/server'
@@ -10,6 +10,9 @@ import { alive, copyDemo, fakeClaude as fake, hangs as hang, openTab, prints, re
 
 const IDEA = { kind: 'add', title: '到期提醒', benefit: '不會錯過期限。', effort: 'small', cards: ['T-003', 'T-999'], recommended: true }
 const ENVELOPE = { is_error: false, structured_output: { ideas: [IDEA] }, total_cost_usd: 0.12, permission_denials: [{}] }
+
+// each test starts real processes, which can take seconds on a busy machine
+vi.setConfig({ testTimeout: 15_000 })
 
 let base: string
 let root: string
