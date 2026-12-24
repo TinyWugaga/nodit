@@ -33,6 +33,13 @@ describe('workflow skill references, resolved in the installed layout', () => {
     expect(text).toContain('`../nodit-flow/references/project-conventions.md`')
   })
 
+  it('specifies the UI before the Spec is approved when the change has one', () => {
+    const step = flowFile('playbooks/feature.md').split('\n').find((l) => l.startsWith('3. '))!
+    expect(step).toContain('`references/ui-spec.md`')
+    const ui = flowFile('references/ui-spec.md')
+    for (const item of ['元件拆解', '狀態放在哪一層', 'loading', 'empty', 'error', '各尺寸的版面', '鍵盤與無障礙', '同步成驗收條件']) expect(ui).toContain(item)
+  })
+
   it('reads project conventions before /nodit-flow picks a playbook', () => {
     const text = flowFile('SKILL.md')
     expect(text.indexOf('references/project-conventions.md')).toBeGreaterThan(-1)
