@@ -10,6 +10,7 @@ import type { ClientReview, Diagnostic, Envelope, ProjectPayload, ProjectStatus 
 import { linkReviews } from '../core/review'
 import { SPEC_LINK_CODES } from '../core/spec'
 import { crossValidate, fsSource, TMP_MARK, type LayoutFile } from '../core/scan'
+import { cardResolver } from '../core/targets'
 import { AI_PATHS, scanProject } from '../core/snapshot'
 
 export type ChangeEvent = Envelope<{ changed: string[] }>
@@ -65,6 +66,11 @@ export class ProjectService extends EventEmitter {
 
   getDoc(docKey: string) {
     return this.docs.get(docKey)
+  }
+
+  /** The one trustworthy file behind a card id, if there is one. */
+  resolveCard(id: string) {
+    return cardResolver([...this.docs.values()])(id)
   }
 
   getReview(docKey: string) {

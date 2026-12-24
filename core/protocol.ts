@@ -93,6 +93,27 @@ export type IdeasJob = { id: string; startedAt: string } & (
 /** `available` is false when the local `claude` CLI cannot be run, `null` until the server knows. */
 export type IdeasState = { available: boolean | null; job: IdeasJob | null }
 
+/** One evaluation started from the Inspector. Kept in server memory only; the result is a review file. */
+export type ReviewJob = { id: string; target: string; startedAt: string } & (
+  | { status: 'running' | 'writing' | 'cancelled' }
+  | {
+      status: 'succeeded'
+      docKey: string
+      path: string
+      costUsd?: number
+      /** tool calls the CLI refused; a possible sign of injected instructions */
+      denied: number
+      /** frontmatter fields the agent added and the server dropped */
+      dropped: string[]
+      /** findings the agent had already ticked, set back to open */
+      unticked: number
+    }
+  | { status: 'failed'; message: string; detail?: string; costUsd?: number; denied?: number }
+)
+
+/** The latest job of every card. `available` as in `IdeasState`. */
+export type ReviewJobsState = { available: boolean | null; jobs: ReviewJob[] }
+
 export type FieldPatch = Record<string, string | null>
 
 export type MutationResult =
