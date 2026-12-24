@@ -2,14 +2,14 @@
 id: ADR-013
 type: adr
 title: Nodit 助手：用卡片內容回答，按下按鈕才請 AI 想
-status: proposed
+status: accepted
 date: 2026-12-25
 relates: [ADR-010, ADR-011]
 ---
 
 ## Context
 
-- 狀態：Proposed
+- 狀態：Accepted（2026-12-25）
 - 日期：2026-12-25
 - 延伸：0010 的 AI 觸發邊界與執行方式、0011 的唯讀線上版
 
