@@ -127,3 +127,35 @@ describe('create / delete / layout', () => {
     await writer.writeLayout(first.revision, { 'T-001': { x: 0, y: 0 } })
   })
 })
+
+describe('ids of files that are not valid cards', () => {
+  const put = (name: string, text: string) => writeFile(path.join(root, 'docs/decisions', name), text)
+  const next = async () => (await writer.createCard({ type: 'adr', title: 'next' })).card!.id
+
+  it.each([
+    ['frontmatter without id', '0003-madr.md', '---\nstatus: accepted\ndate: 2024-01-01\n---\n\n# Use Redis\n', 'ADR-004'],
+    ['unparsable YAML', 'ADR-005-broken.md', '---\nid: [\n---\n', 'ADR-006'],
+    ['unterminated frontmatter', '0007-open.md', '---\nid: ADR-007\n', 'ADR-008'],
+    ['a valid id but no title or status', 'use-cache.md', '---\nid: ADR-009\ntype: adr\n---\n', 'ADR-010'],
+  ])('reserves the number of a file with %s', async (_case, name, text, expected) => {
+    await put(name, text)
+    expect(await next()).toBe(expected)
+  })
+
+  it('does not read a date prefix as a number', async () => {
+    await put('2024-05-01-use-pg.md', '---\nstatus: accepted\n---\n')
+    expect(await next()).toBe('ADR-002')
+  })
+
+  it('keeps using the id, not the file name, of a valid card', async () => {
+    await put('0099-renamed.md', '---\nid: ADR-002\ntype: adr\ntitle: B\nstatus: accepted\n---\n')
+    expect(await next()).toBe('ADR-003')
+  })
+
+  it('still lets the reserved file be repaired to that id', async () => {
+    await put('0003-madr.md', '---\nstatus: accepted\n---\n')
+    const d = await doc('docs/decisions/0003-madr.md', 'adr')
+    const fixed = await writer.writeRaw(d, d.revision, '---\nid: ADR-003\ntype: adr\ntitle: C\nstatus: accepted\n---\n')
+    expect(fixed.doc.card?.id).toBe('ADR-003')
+  })
+})

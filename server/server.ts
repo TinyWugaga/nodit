@@ -337,15 +337,18 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     if (method === 'POST' && p === '/api/import') {
       const body = (await readBody(req, MAX_IMPORT_BODY)) as { text?: unknown }
       if (typeof body.text !== 'string') throw new HttpError(400, 'text is required')
+      // publish before answering; a failed scan is reported by the project itself and must not hide the result
+      const refresh = () => project.rescan().catch(() => {})
       try {
         const report = await runImport(root, writer, project.config, project.configExists, body.text)
+        await refresh()
         return json(res, 200, project.envelope({ report }))
       } catch (err) {
+        // an interrupted import may have written some cards already
+        await refresh()
         if (!(err instanceof ImportError)) throw err
         const status = err.code === 'invalid-input' || err.code === 'not-initialized' ? 422 : 409
         return json(res, status, project.envelope({ error: err.message, code: err.code, conflicts: err.conflicts }))
-      } finally {
-        await project.rescan()
       }
     }
 

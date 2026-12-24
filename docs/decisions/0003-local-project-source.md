@@ -29,7 +29,7 @@ Nodit 原本把資料存在瀏覽器 localStorage，跟實際專案脫節。要�
   - `proper-lockfile` 自身仍會回收過期 lock，且 `stale` 最小為 2 秒，無法以參數關閉；`core/owner.ts` 傳入只允許刪除「本次 mkdir 建立之 lock」的 `fs`，讓它的回收在刪除那一步失敗。
   - 收到 `onCompromised` 時停止所有寫入，並透過 SSE 通知 UI。
   - CLI 遇到 server 持有 lock 時，先打 health 並核對 owner 與 session，再改走 API；health 沒有回應就失敗，不接管 lock。
-  - 更新時先寫同目錄的暫存檔再 rename；新建時用 `wx`。新卡片的 ID 在寫入佇列內配發：重新掃描磁碟，取最大值 + 1。
+  - 更新時先寫同目錄的暫存檔再 rename；新建時用 `wx`。新卡片的 ID 在寫入佇列內配發：重新掃描磁碟，取最大值 + 1。不是有效卡片的檔案也算進最大值，編號取自檔名與 frontmatter 的 `id`；以日期開頭的檔名不算編號。
 - **同步協定**：
   - 所有回應都帶 `{ projectId, sessionId, rev }`。`rev` 在 canonical snapshot 更新完成後才遞增。
   - SSE 每次連線先送 `hello`，補上 snapshot 與訂閱之間的空窗。

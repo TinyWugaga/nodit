@@ -22,9 +22,10 @@ import { findHeadings, readSections, type SectionState } from './sections'
 
 /**
  * `blob` is the SHA-1 git blob hash of the file, compared against a review's `target_rev`;
- * `bodyBlob` hashes only the body, compared against a spec's `adr_rev`. Both stay on the server.
+ * `bodyBlob` hashes only the body, compared against a spec's `adr_rev`; `reservedIds` are the ids a new
+ * card must not reuse. All three stay on the server.
  */
-export type ParsedDoc = ClientDoc & { sectionStates: Record<string, SectionState>; blob?: string; bodyBlob?: string }
+export type ParsedDoc = ClientDoc & { sectionStates: Record<string, SectionState>; blob?: string; bodyBlob?: string; reservedIds?: string[] }
 
 export function sha1(data: string | Uint8Array) {
   return sha1Hex(data)
@@ -69,6 +70,15 @@ function strList(v: unknown): string[] | null {
   return null
 }
 
+const DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/
+
+/** Ids a file without a valid card still claims, from its file name and its frontmatter; a date prefix is not a number. */
+export function claimedIds(relPath: string, kind: CardKind, id?: unknown): string[] {
+  const fromName = DATE_PREFIX.test(basename(relPath)) ? undefined : inferIdFromFilename(relPath, kind)
+  const declared = typeof id === 'string' && ID_RULES[kind].pattern.test(id) ? id : undefined
+  return [...new Set([fromName, declared])].filter((x) => x !== undefined)
+}
+
 function inferIdFromFilename(file: string, kind: CardKind): string | undefined {
   const base = basename(file)
   const explicit = FILE_ID.exec(base)
@@ -99,6 +109,7 @@ export function parseDoc(relPath: string, buf: Uint8Array, kind: CardKind): Pars
     sections: Object.fromEntries(Object.entries(sectionStates).map(([k, v]) => [k, toView(v)])),
     diagnostics,
     inferred: [] as string[],
+    reservedIds: claimedIds(relPath, kind),
   }
 
   if (split.unterminated) {
@@ -115,7 +126,7 @@ export function parseDoc(relPath: string, buf: Uint8Array, kind: CardKind): Pars
       ? { id, type: kind, title, status: STATUSES[kind][0], links: { implements: [], depends: [], supersedes: [], relates: [] } }
       : undefined
     if (!id) diag('error', 'id-missing', '無法從檔名推測 ID')
-    return { ...base, card, legacy: true, inferred: ['id', 'title', 'status'], writable: false }
+    return { ...base, card, reservedIds: card ? [card.id] : base.reservedIds, legacy: true, inferred: ['id', 'title', 'status'], writable: false }
   }
 
   const doc = parseDocument(raw.slice(split.fm.start, split.fm.end))
@@ -206,13 +217,14 @@ export function parseDoc(relPath: string, buf: Uint8Array, kind: CardKind): Pars
       }
     : undefined
 
-  return { ...base, card, legacy: false, writable: !hasError }
+  return { ...base, card, reservedIds: card ? [card.id] : claimedIds(relPath, kind, id), legacy: false, writable: !hasError }
 }
 
 export function toClientDoc(d: ParsedDoc): ClientDoc {
-  const { sectionStates: _omit, blob: _blob, bodyBlob: _body, ...rest } = d
+  const { sectionStates: _omit, blob: _blob, bodyBlob: _body, reservedIds: _ids, ...rest } = d
   void _omit
   void _blob
   void _body
+  void _ids
   return rest
 }

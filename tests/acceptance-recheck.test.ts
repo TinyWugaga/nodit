@@ -1,5 +1,5 @@
 import { afterEach, expect, it, vi } from 'vitest'
-import { chmod, cp, mkdtemp, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
+import { cp, mkdir, mkdtemp, readFile, rename, rm, unlink, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { start, type RunningServer } from '../server/server'
@@ -73,26 +73,32 @@ it('R4 AI component status follows the file on disk', async () => {
 it('R5 scan read errors surface as diagnostics and keep the last snapshot', async () => {
   const root = await fixture(), s = await serve(root), dir = path.join(root, 'docs/tasks')
   const count = s.project.snapshot().docs.length
-  await chmod(dir, 0o000)
+  // a file in place of the folder (and a folder in place of the card) is unreadable for every user;
+  // permission bits do not stop root
+  await rename(dir, dir + '.bak')
+  await writeFile(dir, '')
   try {
     await expect(s.project.rescan()).rejects.toThrow()
     const snap = s.project.snapshot()
     expect(snap.diagnostics.some((d) => d.code === 'scan-failed')).toBe(true)
     expect(snap.docs).toHaveLength(count)
   } finally {
-    await chmod(dir, 0o755)
+    await rm(dir)
+    await rename(dir + '.bak', dir)
   }
   await s.project.rescan()
   expect(s.project.snapshot().diagnostics.some((d) => d.code === 'scan-failed')).toBe(false)
 
-  await chmod(path.join(root, T3), 0o000)
+  await rename(path.join(root, T3), path.join(root, 'T3.bak'))
+  await mkdir(path.join(root, T3))
   try {
     await s.project.rescan()
     const d = s.project.snapshot().docs.find((x) => x.path === T3)!
     expect(d.diagnostics.some((x) => x.code === 'read-failed')).toBe(true)
     expect(d.card?.id).toBe('T-003')
   } finally {
-    await chmod(path.join(root, T3), 0o644)
+    await rm(path.join(root, T3), { recursive: true })
+    await rename(path.join(root, 'T3.bak'), path.join(root, T3))
   }
 })
 

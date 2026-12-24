@@ -1,7 +1,7 @@
 import { fromUtf8, joinPosix } from './bytes'
 import type { NoditConfig } from './projectConfig'
 import { CARD_KINDS, LINK_FIELD, SUPERSEDED_STATUS, type CardKind } from './domain'
-import { docKeyOf, parseDoc, sha1, type ParsedDoc } from './parse'
+import { claimedIds, docKeyOf, parseDoc, sha1, type ParsedDoc } from './parse'
 import type { ClientReview, Diagnostic } from './protocol'
 import { parseReview } from './review'
 import { linkSpecs } from './spec'
@@ -51,6 +51,7 @@ function unreadableDoc(rel: string, kind: CardKind, code: string, message: strin
     diagnostics: [{ level: 'error', code, message, docKey, path: rel }],
     legacy: false,
     inferred: [],
+    reservedIds: claimedIds(rel, kind),
     writable: false,
   }
 }

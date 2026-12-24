@@ -401,3 +401,22 @@ describe('init', () => {
     })
   })
 })
+
+describe('projectId', () => {
+  const PATHS = { paths: { adr: 'docs/adr' } }
+
+  it('is recorded when the existing config has none, keeping the id in use', async () => {
+    await writeFile(path.join(root, 'nodit.config.json'), JSON.stringify(PATHS))
+    const before = (await loadConfig(root)).config.projectId
+    await run()
+    const saved = JSON.parse(await read('nodit.config.json'))
+    expect(saved.projectId).toBe(before)
+    expect(saved.paths).toEqual(PATHS.paths)
+  })
+
+  it('is left alone when the config already has one', async () => {
+    await writeFile(path.join(root, 'nodit.config.json'), JSON.stringify({ projectId: 'mine' }))
+    await run()
+    expect(JSON.parse(await read('nodit.config.json')).projectId).toBe('mine')
+  })
+})
