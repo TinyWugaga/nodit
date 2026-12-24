@@ -4,8 +4,17 @@
 
 ## [Unreleased]
 
+### Added
+
+- `/nodit-code-review`：審查程式碼改動。先對照專案規範與 Spec，再找錯誤與風險，finding 分成合併前必修（P0）、應該修（P1）、小事（P2），並檢查每條驗收條件都有測試或人工驗收步驟。結果寫成掛在 Spec 或 Task 上的 review，正文記錄審查的 commit 範圍；沒有對應的卡片時只回覆結果，不寫檔。
+- 有畫面改動時，`/nodit-flow` 會在 Spec 寫明元件拆解、狀態放在哪一層、loading／empty／error、各尺寸的版面、鍵盤與無障礙要求，並同步成驗收條件。
+- `nodit-verify` 新增「👤 需人工」的結果，用在動畫、拖曳手感、視覺、實機這類 AI 驗不準的條件，附上操作步驟與預期結果。你確認之前，Spec 維持 `approved`。
+
 ### Changed
 
+- AI 模板升到 `TEMPLATE_VERSION` 9：處理 review 時多一個例外，讓程式碼審查的 finding 可以直接修改程式碼。只限 AI 在同一次工作中自己寫的 review，或你在對話裡指定要修的項目；其他 review 照舊只能修改卡片或開 Task。已 init 的專案重跑 `nodit init` 即可取得，以上的新 skill 也一併安裝。
+- `/nodit-flow` 在驗證之後、開 PR 之前加入程式碼審查，修正後會重跑驗證。Spec 改成 `implemented` 的時機移到審查修正之後。
+- 規劃、實作與審查前，工作流程 skills 會先讀專案自己的規範（`AGENTS.md`、`CLAUDE.md`、它們指到的文件、`CONTRIBUTING.md`、`conventions/`），以專案規範為優先。找不到時會明講，不會自行修改規範文件。
 - `/nodit-flow` 的 feature playbook 完成 Spec 時，所實作 ADR 的每個風險都要對應到一條驗收條件，或寫明這次不做的原因，避免 ADR 列出的緩解措施在實作時被漏掉。
 - `nodit-grill` 在使用者全部照推薦、沒有下一輪時，會說明原因，不會看起來像漏問。
 - `/nodit-flow` 的描述改成只在使用者輸入指令時使用，跟它不允許 AI 自動啟動的設定一致。
