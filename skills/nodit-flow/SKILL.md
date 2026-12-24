@@ -14,8 +14,9 @@ disable-model-invocation: true
 
 1. 讀 `references/principles.md`，整個任務都遵守。
 2. 讀 `references/progress.md`，整個任務都照它回寫進度。
-3. 讀專案根目錄的 `nodit.config.json`，取得 `paths`（ADR、Spec、Task 等卡片的資料夾）。檔案不存在時，告訴使用者先執行 `nodit init`，然後停下。
-4. 讀 `docs/DEVELOPER.md`。不存在時，先問使用者兩件事再建立它：熟悉哪些領域與技術、不熟悉哪些領域。格式：
+3. 照 `references/project-conventions.md` 找出並讀取專案自己的規範。後面的每一步都以專案規範為優先。
+4. 讀專案根目錄的 `nodit.config.json`，取得 `paths`（ADR、Spec、Task 等卡片的資料夾）。檔案不存在時，告訴使用者先執行 `nodit init`，然後停下。
+5. 讀 `docs/DEVELOPER.md`。不存在時，先問使用者兩件事再建立它：熟悉哪些領域與技術、不熟悉哪些領域。格式：
 
    ```markdown
    # Developer profile
@@ -28,7 +29,7 @@ disable-model-invocation: true
    ```
 
    之後所有向使用者解釋的內容，都用「熟悉」的領域做類比，「不熟悉」的領域要多解釋一步。
-5. 如果你的 agent 不是 Claude Code，跳過這步。是 Claude Code 時，讀 `references/claude-code.md`。
+6. 如果你的 agent 不是 Claude Code，跳過這步。是 Claude Code 時，讀 `references/claude-code.md`。
 
 ## 選 playbook
 

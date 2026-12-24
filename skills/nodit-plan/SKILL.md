@@ -14,10 +14,11 @@ description: 把已確認的 Spec 拆成有相依順序的 Nodit Task，每張�
 
 ## 步驟
 
-1. 讀 Spec 全文，以及它 `implements` 的 ADR。
-2. 草擬 Task 清單：標題、做什麼、完成條件、相依。檢查每條 Acceptance Criteria 都至少被一張 Task 涵蓋。
-3. 依相依順序，使用 `nodit-task` skill 逐張建立：
+1. 照 `../nodit-flow/references/project-conventions.md`（相對於這個 skill 的資料夾）讀取專案規範。規範要求的工作，例如補文件或加測試，要算進 Task 的完成條件。
+2. 讀 Spec 全文，以及它 `implements` 的 ADR。
+3. 草擬 Task 清單：標題、做什麼、完成條件、相依。檢查每條 Acceptance Criteria 都至少被一張 Task 涵蓋。
+4. 依相依順序，使用 `nodit-task` skill 逐張建立：
    - `implements` 填這份 Spec。
    - 有相依時加 `depends`。
    - `status: todo`。
-4. 在回覆列出 Task 清單與順序，標出哪些可以並行。
+5. 在回覆列出 Task 清單與順序，標出哪些可以並行。
