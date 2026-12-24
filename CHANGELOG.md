@@ -4,6 +4,10 @@
 
 ## [Unreleased]
 
+### Added
+
+- Nodit 助手：右下角的電視頭角色，用白話說明專案的目標與功能、匯報進度，並依卡片現況建議該新增或調整什麼。你也可以寫下想法，複製成 `/nodit-flow` 指令貼到 Claude Code。內容由已存檔的卡片算出，不會呼叫 AI；線上版也能用。設計見 [decision 0013](docs/decisions/0013-assistant.md)。
+
 ## [0.7.0] - 2026-12-24
 
 ### Added

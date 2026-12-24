@@ -295,6 +295,28 @@ const SECTIONS: Section[] = [
     ),
   },
   {
+    id: 'assistant',
+    group: '日常操作',
+    title: 'Nodit 助手',
+    body: () => (
+      <>
+        <p>按右下角的電視頭角色，用白話看懂專案。它的表情反映專案狀態，有任務卡住或階段過期時會皺眉。</p>
+        <ul>
+          <li>
+            <b>這是什麼專案</b>：<C>docs/ARCHITECTURE.md</C> 的第一段、Milestone 的目標與 Spec 的功能。
+          </li>
+          <li>
+            <b>做到哪了</b>：完成數、卡住和進行中的任務，以及可以接著做的任務。
+          </li>
+          <li>
+            <b>接下來做什麼</b>：依卡片現況建議該調整或新增什麼。也可以寫下自己的想法，複製成 <C>/nodit-flow</C> 指令。
+          </li>
+        </ul>
+        <Note>內容由已存檔的卡片算出，不會呼叫 AI，也不會修改檔案。複製的指令要貼到 Claude Code 才會執行。</Note>
+      </>
+    ),
+  },
+  {
     id: 'ai',
     group: '日常操作',
     title: '與 AI 協作',
