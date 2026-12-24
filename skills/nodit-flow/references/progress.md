@@ -20,9 +20,10 @@
 ## Spec 與 ADR
 
 - 照 playbook 指示的時機改 `status`，不要提前改。
+- 驗收條件的勾選、`## Manual Checks` 與 Spec 的 `## Log`，照 `nodit-verify` skill 回寫。
 
 ## 修改方式
 
 - 改 frontmatter 時只改那一行，其他欄位與順序保持原樣。
-- 只附加 `## Log`，不改其他段落，避免和使用者在 Nodit UI 的編輯衝突。
+- 除了上面列的項目，只附加 `## Log`，不改其他段落，避免和使用者在 Nodit UI 的編輯衝突。
 - 不要修改 `id`。

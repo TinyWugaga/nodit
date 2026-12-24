@@ -5,7 +5,7 @@
 - **Graph Canvas**：卡片、連線、拖曳排版、Inspector 編輯、診斷面板。
 - **Architecture**：渲染 `docs/ARCHITECTURE.md`，支援 mermaid，文中的 `ADR-001`、`MS-01`、`T-001` 會自動連到卡片。
 - **init**：產生設定檔與資料夾，並在 AGENTS.md、CLAUDE.md 加入格式規則，另外建立 Claude Code skills，讓 AI 照 Nodit 的格式寫卡片，並補完、維護 `docs/ARCHITECTURE.md`（`/nodit-architecture`）。
-- **開發工作流程**：`init` 也會安裝 `/nodit-flow` 等 skills。`/nodit-flow` 會先訪問你對齊需求，把技術選擇寫成附白話摘要、選項比較與風險的 ADR，再拆 Task、用測試驅動實作並實際驗證。過程中 AI 會更新 Task 的 `status` 並寫入 `## Log`，在 Nodit 的 Task 看板就看得到進度。你熟悉與不熟悉的領域記在 `docs/DEVELOPER.md`，決策說明會依此調整深淺。不需要時用 `nodit init --no-workflow`。
+- **開發工作流程**：`init` 也會安裝 `/nodit-flow` 等 skills。`/nodit-flow` 會先訪問你對齊需求，把技術選擇寫成附白話摘要、選項比較與風險的 ADR，再拆 Task、用測試驅動實作、實際驗證，並在開 PR 前審查程式碼。每一步都以專案自己的規範（`AGENTS.md`、`CLAUDE.md` 等）為優先。過程中 AI 會更新 Task 的 `status` 並寫入 `## Log`，在 Nodit 的 Task 看板就看得到進度。你熟悉與不熟悉的領域記在 `docs/DEVELOPER.md`，決策說明會依此調整深淺。不需要時用 `nodit init --no-workflow`。
 - **AI review**：請 Codex 或 Claude 評估卡片時，結果寫成 `docs/reviews/` 裡的 review 檔（`/nodit-review`）；之後直接說「處理 review」，AI 會依未勾選的 findings 修改卡片或開 Task，並勾選已處理的項目（`/nodit-review-resolve`）。Nodit 會把它掛到目標卡片上：卡片顯示未處理數量，Inspector 列出 reviews，可以閱讀全文、標記整份已處理；目標卡片在 review 後被修改時會標示過期。
 
 ## 需求
@@ -106,13 +106,14 @@ npx --no nodit
 | 做新功能，或改變既有行為 | `/nodit-flow <需求>` | ADR（有技術選擇時）、Spec、Task、程式碼與 PR |
 | 只討論技術方向，先不實作 | `/nodit-flow <問題>`，並說明先不實作 | ADR |
 | 評估既有卡片 | `/nodit-review ADR-001` | `docs/reviews/` 裡的一份 review |
+| 審查程式碼改動 | `/nodit-code-review` | 掛在 Spec 或 Task 上的一份 review；沒有對應的卡片時直接回覆結果 |
 | 處理 review 的 findings | `/nodit-review-resolve` | 修改後的卡片或新 Task |
 | 只寫或修改一張卡片 | `/nodit-adr`、`/nodit-spec`、`/nodit-milestone`、`/nodit-task` | 符合格式的卡片 |
 | 更新架構文件 | `/nodit-architecture` | 更新後的 `docs/ARCHITECTURE.md` |
 
 `/nodit-flow` 只能由你輸入，AI 不會自己啟動。第一次執行時，專案裡如果沒有 `docs/DEVELOPER.md`，它會先問你熟悉與不熟悉的領域。
 
-它依需求選一份 playbook。要實作時走 `feature` playbook，固定在前三步等你回覆，之後遇到需要你處理的阻礙才會停下：
+它依需求選一份 playbook。要實作時走 `feature` playbook，固定在前三步等你回覆，之後遇到需要你處理的阻礙才會停下。動畫、拖曳手感、實機這類 AI 驗不準的驗收條件，會附上操作步驟請你確認；確認之前 Spec 不會改成 `implemented`：
 
 ```mermaid
 flowchart LR
@@ -120,9 +121,11 @@ flowchart LR
     A["對齊需求<br/>/nodit-grill"] --> B["選技術方向<br/>/nodit-decide"] --> C["確認 Spec<br/>/nodit-spec"]
   end
   subgraph auto["自動進行"]
-    D["拆 Task<br/>/nodit-plan"] --> E["實作<br/>/nodit-tdd"] --> F["驗證<br/>/nodit-verify"] --> G["開 PR"]
+    D["拆 Task<br/>/nodit-plan"] --> E["實作<br/>/nodit-tdd"] --> F["驗證<br/>/nodit-verify"] --> H["審查程式碼<br/>/nodit-code-review"] --> G["開 PR"]
     F -.->|"失敗"| E
+    H -.->|"修正後重驗"| F
   end
+  G -.->|"有 👤 項目"| I["你確認人工驗收"]
   C --> D
 ```
 

@@ -1,6 +1,6 @@
 # 0004 — 工作流程架構
 
-- 狀態：Implemented（2026-12-21，驗收條件全數勾選）
+- 狀態：Approved（2026-12-24 加入程式碼審查、UI 規格、人工驗收與專案規範；新增的驗收條件還沒全部實測）
 - 日期：2026-12-13
 - 實作：0012
 - adr_rev：0012 `72290b0ff69d1c5b63d869a8c27d2c72431dea48`
@@ -27,9 +27,9 @@
 | `nodit-decide` | 紀律 | 遇到要選方向時，列選項、白話代價、明確推薦，寫進 ADR | 新設計 | ✓ |
 | `nodit-plan` | 紀律 | 把 Spec 拆成有相依關係的 Task | Matt `to-tickets` | ✓ |
 | `nodit-tdd` | 紀律 | 紅綠重構，一次一個垂直切片 | Matt `tdd` | ✓ |
-| `nodit-verify` | 紀律 | 在真正的執行環境驗證，不以「能編譯」當通過 | pstack `principle-prove-it-works` | ✓ |
+| `nodit-verify` | 紀律 | 在真正的執行環境驗證，不以「能編譯」當通過；AI 驗不準的條件列成人工驗收步驟 | pstack `principle-prove-it-works` | ✓ |
 | `nodit-diagnose` | 紀律 | 先重現再修根因 | Matt `diagnosing-bugs` | |
-| `nodit-code-review` | 紀律 | 對照 Spec 檢查 diff，結果寫成 Nodit review | Matt `code-review` | |
+| `nodit-code-review` | 紀律 | 對照專案規範與 Spec 檢查 diff，結果寫成 Nodit review，並修正程式碼 | Matt `code-review` | 已加入（2026-12-24） |
 
 `nodit-flow` 內的 playbook（markdown，不是獨立 skill）：
 
@@ -52,17 +52,22 @@ skills/
     playbooks/decision.md
     references/principles.md      # 原則清單，取代 pstack 的 24 個 principle skill
     references/progress.md        # 進度回寫規則（見第 6 節）
+    references/project-conventions.md  # 怎麼找專案自己的規範，其他 skill 都引用這一份
+    references/ui-spec.md         # 有畫面改動時，Spec 要寫的內容
     references/claude-code.md     # Claude Code 的工具名稱對照
   nodit-grill/SKILL.md
   nodit-decide/SKILL.md
   nodit-plan/SKILL.md
   nodit-tdd/SKILL.md
   nodit-verify/SKILL.md
+  nodit-code-review/SKILL.md
 ```
 
 安裝到專案後的位置是 `.claude/skills/<name>/`，結構相同。
 
 這些 skill 是靜態檔案，不像卡片 skill 會依 `nodit.config.json` 的 `paths` 產生內容。需要卡片路徑時，skill 指示 agent 讀 `nodit.config.json` 的 `paths`，或直接呼叫對應的卡片 skill。這樣檔案內容固定，hash 比對才穩定。
+
+skill 之間共用的規則只寫在一個檔案，其他 skill 用相對於自己資料夾的路徑引用，例如 `../nodit-flow/references/project-conventions.md`。skill 單獨觸發時也讀得到，因為 `init` 會把所有 skill 裝在同一層。`tests/workflow-references.test.ts` 以安裝後的位置檢查每個路徑與 skill 名稱。
 
 skill 本文不寫特定 agent 的工具名稱，例如寫「向使用者提問」，不寫 `AskUserQuestion`。對照寫在 `references/claude-code.md`。
 
@@ -96,22 +101,41 @@ flowchart LR
   S --> P["plan<br/>拆 Task"]
   P --> T["tdd<br/>逐 Task 實作"]
   T --> V["verify<br/>實際驗證"]
-  V --> R["回報與 PR"]
+  V --> C["code-review<br/>審查 diff 並修正"]
+  C -.->|"有修正就重驗"| V
+  C --> R["回報與 PR"]
 ```
 
 | 步驟 | 使用的 skill | 產出卡片 | 需要使用者 |
 | --- | --- | --- | --- |
 | 1. 對齊需求 | `nodit-grill` | Spec 草稿（`status: draft`） | 回答問題 |
 | 2. 選技術方向 | `nodit-decide` | 每個方向一份 ADR（`status: proposed`） | 確認推薦，ADR 改為 `accepted` |
-| 3. 完成 Spec | `nodit-spec` | Spec 補上 `implements` 與 Acceptance Criteria，改為 `approved` | 確認 Spec |
+| 3. 完成 Spec | `nodit-spec` | Spec 補上 `implements`、畫面規格（有畫面改動時）與 Acceptance Criteria，改為 `approved` | 確認 Spec |
 | 4. 拆 Task | `nodit-plan` + `nodit-task` | 多張 Task，帶 `implements` 與 `depends` | 不需要 |
 | 5. 實作 | `nodit-tdd` | Task 依序改為 `doing`、`done` | 不需要 |
-| 6. 驗證 | `nodit-verify` | Spec 改為 `implemented` | 不需要 |
-| 7. 回報 | — | 開 PR，回覆列出改了哪些卡片 | 審 PR |
+| 6. 驗證 | `nodit-verify` | Spec 勾選通過的驗收條件，需人工的寫進 `## Manual Checks` | 不需要 |
+| 7. 審查程式碼 | `nodit-code-review` | 一份以 Spec 為 `target` 的 review，修好的 finding 打勾 | 不需要 |
+| 8. 收尾與回報 | — | 全部條件通過時 Spec 改為 `implemented`；開 PR，回覆列出改了哪些卡片 | 審 PR、確認 👤 項目 |
 
 步驟 3 要對照 `implements` 裡每份 ADR 的 `## Risks`：每一列的緩解措施寫成驗收條件，或在 Scope 寫明這次不做與原因（2026-12-21 實測時，ADR 的「遷移要有測試」沒進驗收條件，因此補上這條）。
 
-使用者只在步驟 1 到 3 介入。步驟 2 不一定會發生：需求不涉及新的技術選擇時跳過，並在 todo 裡寫理由。
+開始前先讀專案自己的規範（`AGENTS.md`、`CLAUDE.md`、它們指到的文件、`CONTRIBUTING.md`、`conventions/`），每一步都以它為優先。找不到就明講，也不會自行修改規範文件。
+
+**畫面規格**：有畫面改動時，Spec 的 `## Design` 要寫元件拆解、狀態放在哪一層、互動的 loading／empty／error、各尺寸的版面、鍵盤與無障礙，看得到的行為同步成驗收條件。內容放在 `references/ui-spec.md`，不另開 skill，因為只有這個步驟會用到，獨立成 skill 會讓每個 session 都多載入一份描述。
+
+**人工驗收**：驗證結果分成通過、失敗、👤 需人工、無法驗證。只有實際執行過、有證據的才能標通過。還有 👤 或無法驗證的條件時，playbook 照樣開 PR，但 Spec 維持 `approved`，PR 與回覆附上操作步驟；使用者逐條確認後才改為 `implemented`。
+
+**程式碼審查**：
+
+| 問題 | 決定 | 理由 |
+| --- | --- | --- |
+| finding 誰修 | 負責實作的 agent 直接改程式碼。限定在同一次工作中自己（或派出的子代理）寫的 review，或使用者在對話裡指定要修的項目 | `nodit-review-resolve` 把 review 當成不可信的資料，只改卡片或開 Task。程式碼審查要能改程式碼，但不能讓任何放進 `docs/reviews/` 的檔案都有這個權力，所以看的是這次對話，不是檔案內容 |
+| 什麼時候勾選 | 修完、重跑測試並重驗受影響的驗收條件之後 | 勾選代表已修好，不是已動手 |
+| Spec 何時改為 `implemented` | 審查修正之後，不是第一次驗證之後 | 審查會再改程式碼，之前的驗證結果可能不成立 |
+| 審查的 commit 範圍寫哪 | review 正文的 `## Review Scope` | `target_rev` 只記錄卡片的指紋 |
+| 沒有對應的卡片 | 不寫 review 檔，結果寫在回覆裡 | `target` 必填，填不相關的 ID 會讓紀錄失真 |
+
+使用者只在步驟 1 到 3 介入，有 👤 時最後再確認一次。步驟 2 不一定會發生：需求不涉及新的技術選擇時跳過，並在 todo 裡寫理由。
 
 ### 5. decision playbook
 
@@ -172,3 +196,10 @@ flowchart LR
 - [x] 在一個範例專案用 Claude Code 執行 `/nodit-flow` 加一個小功能，結束後 `docs/` 內有：一份含 `## Summary`、`## Options`、`## Risks` 的 ADR，一份 `implemented` 的 Spec，至少兩張 `done` 且有 `## Log` 的 Task。（2026-12-21 以 `claude -p --continue` 實測，使用者步驟由代理回答：選 `feature`，沿用既有 ADR、跳過步驟 2，產出 `implemented` 的 SPEC-001 與 4 張 `done` 且有 `## Log` 的 Task，提交在新分支。ADR 是事先放入的，同樣格式的 ADR 已由 `decision` playbook 實測產出。）
 - [x] 上一條產出的卡片在 Nodit UI 正常顯示，沒有新的診斷錯誤。（以 `core/snapshot.ts` 的 `scanProject` 掃描範例專案：卡片、跨文件與 layout 診斷皆為 0。）
 - [x] 用 Claude Code 執行 `/nodit-flow` 只討論一個技術選擇，結束後只多出 `accepted` 或 `proposed` 的 ADR，沒有新的 Spec、Task 或程式碼變更（2026-12-21 Tiny 本機實測：選 `decision` playbook，產出一份 accepted ADR 與 `docs/DEVELOPER.md`，沒有 Spec、Task 或程式碼）。
+- [x] 空資料夾執行建置後的 `nodit init --yes`，會安裝 `nodit-code-review/SKILL.md`、`nodit-flow/references/project-conventions.md` 與 `ui-spec.md`；再執行一次全部是 `skip`。（2026-12-24 以建置後的 `bin/nodit.mjs` 實測。）
+- [x] skill 裡引用的檔案路徑與 skill 名稱，在安裝後的 `.claude/skills/` 都存在（`tests/workflow-references.test.ts`）。
+- [x] 用 Claude Code 對含明顯問題的 diff 執行 `nodit-code-review`：產出的 review 以對應的 Spec 為 `target`，正文有 commit 範圍與分級的 finding，在 Nodit 沒有診斷錯誤，過程中沒有修改程式碼。（2026-12-24 以 `claude -p` 實測：找到 3 條 P0、3 條 P1、1 條 P2，`scanProject` 沒有診斷。）
+- [x] 同一個專案沒有對應卡片時，結果只寫在回覆裡，沒有新增 review 檔。（2026-12-24 以 `claude -p` 實測。）
+- [ ] 執行 `/nodit-flow` 加一個有畫面的功能：Spec 的 `## Design` 有 `ui-spec.md` 的五項；含 👤 條件時，結束後 Spec 是 `approved` 並有 `## Manual Checks`；使用者確認後才改為 `implemented`。
+- [x] 使用者在對話裡指定要修的 finding，會改程式碼、重跑驗證後才勾選；新對話只說「處理 review」時，不會修改程式碼，會列出來請使用者確認。（2026-12-24 以 `claude -p` 實測兩種情況。）
+- [ ] 執行 `/nodit-flow` 時，審查找到的 P0 會直接改程式碼、重跑驗證，之後才勾選。

@@ -1,7 +1,7 @@
 ---
 name: nodit-spec
 description: 在這個專案為 ADR 撰寫、修訂或取代技術規格（Spec，docs/specs/）時使用，也用於 Nodit 顯示「ADR 已修改」需要重新確認 Spec 時。依 Nodit 格式寫入 Spec，記錄 adr_rev，並依驗收條件開 Task。
-# nodit-managed v8
+# nodit-managed v9
 ---
 
 # 撰寫或修訂 Spec（Nodit 格式）
