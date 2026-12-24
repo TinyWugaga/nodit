@@ -40,6 +40,13 @@ describe('workflow skill references, resolved in the installed layout', () => {
     for (const item of ['元件拆解', '狀態放在哪一層', 'loading', 'empty', 'error', '各尺寸的版面', '鍵盤與無障礙', '同步成驗收條件']) expect(ui).toContain(item)
   })
 
+  it('keeps a Spec approved while manual checks are unconfirmed', () => {
+    const verify = files.find((f) => f.path === `${SKILLS}/nodit-verify/SKILL.md`)!.text
+    expect(verify).toContain('有 👤 還沒確認時，Spec 維持 `approved`')
+    expect(verify).toContain('## Manual Checks')
+    expect(flowFile('playbooks/feature.md')).toContain('還有「👤 需人工」或「無法驗證」的條件時，維持 `approved`')
+  })
+
   it('reads project conventions before /nodit-flow picks a playbook', () => {
     const text = flowFile('SKILL.md')
     expect(text.indexOf('references/project-conventions.md')).toBeGreaterThan(-1)
