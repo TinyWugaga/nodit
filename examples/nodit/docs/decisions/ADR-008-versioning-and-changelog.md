@@ -62,7 +62,7 @@ UI 與 server 之間的 HTTP API 不算公開介面：兩者在同一個套件�
 
 - 根目錄的 `CHANGELOG.md`，格式依 [Keep a Changelog 1.1.0](https://keepachangelog.com/en/1.1.0/)（2026-10-25 查閱）：
   - 最上方保留 `## [Unreleased]`。
-  - 版本區塊寫成 `## [x.y.z] - YYYY-MM-DD`，日期是 tag 推送、發佈到 npm 的那一天。
+  - 版本區塊寫成 `## [x.y.z] - YYYY-MM-DD`，日期是發佈到 npm 的那一天，也就是 merge 升版 PR 的日期。
   - 分類只用 Added、Changed、Deprecated、Removed、Fixed、Security，標題維持英文，內容用繁體中文。
   - 檔尾放各版本的比較連結。
 - **改變使用者可觀察行為的 PR，要在同一個 PR 裡更新 `[Unreleased]`**：UI、CLI、檔案格式、AI 模板、設定、執行需求的變更都算。只動測試、CI、內部重構、本 repo 的決策記錄時不用寫。
@@ -74,12 +74,12 @@ UI 與 server 之間的 HTTP API 不算公開介面：兩者在同一個套件�
 release PR 除了升 `package.json` 的版號，還要：
 
 1. 依本文件的規則，從 `[Unreleased]` 的內容決定升哪一位。
-2. 把 `[Unreleased]` 的項目移到新的版本區塊，填上預計推 tag 的日期。
+2. 把 `[Unreleased]` 的項目移到新的版本區塊，填上預計 merge 的日期。
 3. 更新檔尾的比較連結：`[Unreleased]` 改成比較新 tag 到 `HEAD`，再新增新版本的連結。
 
-merge 後打 tag 的步驟照 0006。
+merge 後由 CI 自動發佈並建立 tag，見 0006「merge 即發佈」（2026-12-25 修訂；原本要手動打 tag）。
 
 ## Consequences
 
 - 版號本身就能看出升級要不要注意。破壞性變更與需要重跑 init 的變更，在 CHANGELOG 裡可以搜尋到。
-- 每個功能 PR 多一步寫 CHANGELOG。目前沒有自動檢查。之後若常漏寫，可以讓 `scripts/release-tag.ts` 檢查 CHANGELOG 有沒有對應版本的區塊。
+- 每個功能 PR 多一步寫 CHANGELOG。目前沒有自動檢查。之後若常漏寫，可以讓 `scripts/release.ts` 檢查 CHANGELOG 有沒有對應版本的區塊。
