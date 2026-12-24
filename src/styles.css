@@ -2364,6 +2364,8 @@ button.link-row:hover {
 
 .leave {
   margin: auto;
+  /* the frame draws slightly outside the box */
+  overflow: visible;
   border: 0;
   background: transparent;
   color: var(--ink);

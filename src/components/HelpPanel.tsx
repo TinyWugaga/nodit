@@ -336,6 +336,11 @@ const SECTIONS: Section[] = [
           init 寫入的 AGENTS.md、CLAUDE.md 區塊與 <C>.claude/skills</C>（nodit-adr、nodit-milestone、nodit-task、nodit-architecture、nodit-review、nodit-review-resolve）會教 AI 照 Nodit 的格式寫卡片、架構文件與 review。AI 評估卡片後寫入 <C>docs/reviews/</C> 的 review 會掛在目標卡片上，在 Inspector 的 Reviews 區塊閱讀與標記處理狀態。直接請 AI「處理 review」，它會依未勾選的 findings 修改卡片或開 Task，並勾選已處理的項目；整份 review 的狀態仍由你在 viewer 裡改。已開著的 AI
           工作階段要重開才會載入。
         </p>
+        {!useProject.getState().readOnly && (
+          <p>
+            也可以在 Reviews 區塊按「請 AI 評估」，由 Nodit 在背景執行你電腦上的 <C>claude</C>。AI 只能讀檔，結果由 Nodit 寫成 review，會消耗你的額度。commit 前先讀過標示「尚未審閱」的 review。
+          </p>
+        )}
         <p>建卡片建議讓 AI 用 CLI，由 Nodit 配發不重複的編號：</p>
         <Cmd>{'nodit new task "加入 SSE 重連" --milestone MS-01 --implements ADR-007'}</Cmd>
         <p>
