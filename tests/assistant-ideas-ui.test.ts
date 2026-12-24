@@ -47,6 +47,11 @@ describe('local', () => {
     expect(page).toContain('複製給 AI 的提問')
     expect(page).not.toContain('會消耗額度')
   })
+  it.each([null, { available: null, job: null }])('does not claim the CLI is missing before the server knows', (ai) => {
+    const page = html(ai)
+    expect(page).toContain('正在確認')
+    expect(page).not.toMatch(/找不到 claude|複製給 AI 的提問/)
+  })
   it('can be cancelled while running', () => {
     const page = local({ ...at, status: 'running' })
     expect(page).toContain('<progress')

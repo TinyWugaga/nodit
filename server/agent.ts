@@ -1,6 +1,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 
-export const AGENT_TIMEOUT = 10 * 60_000
+const AGENT_TIMEOUT = 10 * 60_000
 const KILL_GRACE = 5000
 const MAX_OUTPUT = 4 * 1024 * 1024
 const TAIL = 2000
@@ -19,9 +19,9 @@ export class AgentError extends Error {
 
 export class AgentCancelled extends Error {}
 
-export type AgentResult = { output: unknown; costUsd?: number; denied: number }
+type AgentResult = { output: unknown; costUsd?: number; denied: number }
 export type AgentRun = { result: Promise<AgentResult>; cancel: () => void }
-export type AgentOptions = { bin: string; cwd: string; prompt: string; schema: object; timeoutMs?: number; killGraceMs?: number }
+type AgentOptions = { bin: string; cwd: string; prompt: string; schema: object; timeoutMs?: number; killGraceMs?: number }
 
 /**
  * Read-only agent, see SPEC-003: no repo settings, hooks or MCP servers, no writes, shell or network,

@@ -77,21 +77,29 @@ function outcome(job: IdeasJob | null) {
 function AskAi({ ai, open, start, cancel }: { ai: IdeasState | null; open: OpenCard; start: () => void; cancel: () => void }) {
   const job = ai?.job ?? null
   const running = job?.status === 'running'
-  const action = useRef<HTMLButtonElement>(null)
+  const cancelRef = useRef<HTMLButtonElement>(null)
+  const statusRef = useRef<HTMLParagraphElement>(null)
+  /** the start or cancel button holds focus; React fires no blur when it removes the button */
+  const held = useRef(false)
   const shown = useRef(job?.status)
   useEffect(() => {
     if (shown.current === job?.status) return
     shown.current = job?.status
-    // the pressed button was just replaced by the other one, which drops keyboard focus
-    if (document.activeElement === document.body) action.current?.focus()
-  }, [job?.status])
+    if (!held.current || document.activeElement !== document.body) return
+    // never move focus onto the start button: a stray Space would spend quota on another run
+    const next = running ? cancelRef.current : statusRef.current
+    next?.focus()
+  }, [job?.status, running])
+  const hold = { onFocus: () => void (held.current = true), onBlur: () => void (held.current = false) }
 
   return (
     <section>
       <h3>請 AI 幫我想</h3>
-      {ai?.available ? (
+      {!ai || ai.available === null ? (
+        <p className="muted">正在確認這台電腦能不能執行 claude…</p>
+      ) : ai.available ? (
         <>
-          <p role="status">{outcome(job)}</p>
+          <p ref={statusRef} role="status" tabIndex={-1}>{outcome(job)}</p>
           {job?.status === 'failed' && job.detail && (
             <details className="bot-detail">
               <summary>錯誤內容</summary>
@@ -118,14 +126,14 @@ function AskAi({ ai, open, start, cancel }: { ai: IdeasState | null; open: OpenC
                 <span>AI 正在讀專案</span> <Elapsed key={job.id} since={job.startedAt} />
                 <progress />
               </label>
-              <button key="cancel" ref={action} type="button" className="btn bot-copy" onClick={cancel}>
+              <button key="cancel" ref={cancelRef} {...hold} type="button" className="btn bot-copy" onClick={cancel}>
                 <X size={14} />
                 取消
               </button>
             </div>
           ) : (
             <div className="bot-acts">
-              <button key="start" ref={action} type="button" className="btn btn--primary bot-copy" onClick={start}>
+              <button key="start" {...hold} type="button" className="btn btn--primary bot-copy" onClick={start}>
                 <Sparkles size={14} />
                 {job ? '再想一次' : '請 AI 幫我想'}
               </button>

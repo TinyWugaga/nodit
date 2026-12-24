@@ -96,6 +96,8 @@ async function serve(argv: string[]) {
   }
   process.on('SIGINT', shutdown)
   process.on('SIGTERM', shutdown)
+  // closing the terminal window: without this a running agent would outlive the server
+  process.on('SIGHUP', shutdown)
 }
 
 function parseNewArgs(argv: string[]) {

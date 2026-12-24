@@ -105,6 +105,9 @@
 .stage:has(.inspector) .bot-panel {
   right: calc(var(--drawer-w) + var(--sp-lg));
 }
+.stage:has(.inspector) .bot-panel {
+  width: min(400px, calc(100% - var(--drawer-w) - 2 * var(--sp-lg)));
+}
 /* the panel covers the Overview; its corner mark would stick out at the edge */
 .stage:has(.bot-panel) .overview {
   visibility: hidden;
@@ -361,7 +364,8 @@
     left: var(--sp-lg);
     bottom: 88px;
   }
-  .stage:has(.inspector) .bot-launch {
+  .stage:has(.inspector) .bot-launch,
+  .stage:has(.inspector) .bot-panel {
     display: none;
   }
 }

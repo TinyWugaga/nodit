@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process'
 import { chmod, cp, mkdir, mkdtemp, readFile, realpath, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -289,4 +290,35 @@ describe('assistant ideas API', () => {
     srv = undefined
     await until(() => !both.some(alive))
   })
+
+  it.each(['SIGHUP', 'SIGTERM'] as const)('stops the job when the CLI gets %s', async (sig) => {
+    await cp(DEMO, root, { recursive: true, filter: (src) => !/[\\/]\.nodit[\\/](writer\.lock|owner\.json|token)/.test(src) })
+    await fakeClaude(hangs())
+    const repo = path.resolve(__dirname, '..')
+    const cli = spawn(process.execPath, ['--import', 'tsx', path.join(repo, 'server/cli.ts'), root, '--port', '0'], {
+      cwd: repo,
+      env: { ...process.env, HOME: base, PATH: `${base}${path.delimiter}${process.env.PATH}` },
+      stdio: ['ignore', 'pipe', 'inherit'],
+    })
+    let both: number[] = []
+    try {
+      let out = ''
+      cli.stdout.on('data', (d) => (out += d))
+      const url = await until(() => /http:\S+/.exec(out)?.[0])
+      const post = async () => {
+        const { token } = JSON.parse(await readFile(path.join(root, '.nodit/token'), 'utf8'))
+        const { sessionId } = await (await fetch(`${url}/api/health`)).json()
+        const res = await fetch(`${url}/api/assistant/ideas`, { method: 'POST', headers: { Origin: url, 'X-Nodit-Token': token, 'X-Nodit-Session': sessionId } })
+        return res.status === 202
+      }
+      await until(post)
+      both = await pids()
+      cli.kill(sig)
+      await until(() => cli.exitCode !== null || cli.signalCode !== null, 10_000)
+      await until(() => !both.some(alive), 3000)
+    } finally {
+      cli.kill('SIGKILL')
+      for (const pid of both.filter(alive)) process.kill(pid, 'SIGKILL')
+    }
+  }, 20_000)
 })

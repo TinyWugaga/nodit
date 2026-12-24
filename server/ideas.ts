@@ -71,10 +71,10 @@ export function parseIdeas(output: unknown, knownIds: Set<string>): Idea[] {
   })
 }
 
-/** Shared by every open project: which CLI to run and whether it answered `--version`. */
-export type AgentInfo = { bin: string; available: boolean; timeoutMs?: number; killGraceMs?: number }
+/** Shared by every open project: which CLI to run and whether it answered `--version` (`null` while still asking). */
+export type AgentInfo = { bin: string; available: boolean | null; timeoutMs?: number; killGraceMs?: number }
 
-export type IdeasSource = { root: string; prompt: () => string; cardIds: () => Set<string> }
+type IdeasSource = { root: string; prompt: () => string; cardIds: () => Set<string> }
 
 /** One brainstorm at a time for one project. Lives in memory only and never writes a file. */
 export class IdeasRunner {

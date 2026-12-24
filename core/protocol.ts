@@ -90,8 +90,8 @@ export type IdeasJob = { id: string; startedAt: string } & (
   | { status: 'cancelled' }
 )
 
-/** `available` is false when the local `claude` CLI cannot be run. */
-export type IdeasState = { available: boolean; job: IdeasJob | null }
+/** `available` is false when the local `claude` CLI cannot be run, `null` until the server knows. */
+export type IdeasState = { available: boolean | null; job: IdeasJob | null }
 
 export type FieldPatch = Record<string, string | null>
 

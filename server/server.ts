@@ -190,7 +190,7 @@ async function recordRecent(file: string | undefined, root: string) {
 
 export async function start(opts: ServerOptions): Promise<RunningServer> {
   const browseRoot = path.resolve(opts.browseRoot ?? os.homedir())
-  const agent: AgentInfo = { bin: '', ...opts.agent, available: false }
+  const agent: AgentInfo = { bin: '', ...opts.agent, available: opts.agent ? null : false }
   let current = await openContext(path.resolve(opts.root), agent)
   let switching: Promise<unknown> | null = null
 
@@ -550,7 +550,7 @@ export async function start(opts: ServerOptions): Promise<RunningServer> {
     // not awaited: starting the server must not wait for the CLI
     void agentAvailable(agent.bin).then((ok) => {
       agent.available = ok
-      if (ok) current.hub.ideasChanged()
+      current.hub.ideasChanged()
     })
   }
 

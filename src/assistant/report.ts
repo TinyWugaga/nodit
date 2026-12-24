@@ -47,7 +47,7 @@ export function firstText(markdown: string): string {
   return ''
 }
 
-export function sentences(text: string, count: number): string {
+function sentences(text: string, count: number): string {
   return (text.match(/[^。！？]+[。！？]?/g) ?? []).slice(0, count).join('').trim()
 }
 
@@ -165,7 +165,7 @@ export function buildReport(docs: ClientDoc[], reviews: ClientReview[], today: s
   const unknown = cards.filter(guessed)
   suggest('adjust', 'unknown-status', unknown, () => ({
     title: `補上文件狀態：${named(unknown)}`,
-    why: '這些文件沒有標明狀態，我看不出它們完成了沒有。打開卡片，用 raw 編輯補上 frontmatter 就能追蹤。',
+    why: '這些文件沒有標明狀態，我看不出它們完成了沒有。在檔案開頭的 frontmatter 補上 status 就能追蹤。',
   }))
 
   const reached = goalsWhere((g) => !g.finished && g.total > 0 && g.done === g.total)
